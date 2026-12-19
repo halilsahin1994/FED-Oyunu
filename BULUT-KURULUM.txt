@@ -1,0 +1,66 @@
+FED OYUNU - BULUTTA ÇALIŞTIRMA (bilgisayarın kapalıyken de oynanır)
+===================================================================
+
+Bilgisayardaki FedOyunu.exe yalnızca bilgisayar açıkken çalışır. Oyunun her
+zaman açık, kalıcı bir linki olsun istiyorsanız (ör.
+https://fed-oyunu-xxxx.onrender.com) oyunu ücretsiz bir bulut sunucusuna
+koyun. Aşağıdaki yol kredi kartı istemez ve yaklaşık 10 dakika sürer.
+Kod değiştirmek gerekmez.
+
+A) KODU GITHUB'A YÜKLE (bir kez)
+1. github.com adresinden ücretsiz hesap aç (varsa giriş yap).
+2. Sağ üstteki "+" > "New repository".
+   - Repository name: fed-oyunu
+   - "Private" seçebilirsin (Render'a GitHub ile girdiğinde özel depoyu da görür).
+   - "Create repository".
+3. Açılan sayfada "uploading an existing file" bağlantısına tıkla.
+4. "FedOyunu-kaynak-kod.zip" dosyasını bilgisayarında aç. İçindeki
+   "fed-oyunu-kaynak" klasörüne gir ve İÇİNDEKİ HER ŞEYİ (lib, public, tools
+   klasörleri; server.js, package.json, package-lock.json, render.yaml ve
+   .txt dosyaları) seçip GitHub sayfasına sürükle-bırak. (Chrome ya da Edge
+   klasörleri de aktarır.)
+5. Yükleme bitince en alttaki "Commit changes" düğmesine bas.
+
+B) RENDER'DA YAYINLA (bir kez)
+1. render.com > "Get Started" > "GitHub" ile giriş yap.
+2. "New +" > "Blueprint" seç. Depo listesinde fed-oyunu görünmüyorsa
+   "Configure GitHub" ile Render'a bu depoya erişim izni ver.
+3. fed-oyunu deposunu seç. Render, depodaki render.yaml dosyasını okur.
+4. FED_HOST_KEY sorulur: YÖNETİCİ ŞİFRENİ yaz (en az 8 karakter; kimseye
+   verme). "Apply" / "Deploy Blueprint" de.
+5. 2-4 dakika bekle. Servis sayfasının üstünde
+   https://fed-oyunu-xxxx.onrender.com gibi bir adres çıkar. Oyunun kalıcı
+   linki budur.
+   (Blueprint yerine "New +" > "Web Service" de seçebilirsin: Build Command
+   "npm install --omit=dev", Start Command "node server.js", Instance Type
+   "Free", Environment'a FED_HOST_KEY ekle.)
+
+C) KULLANIM
+- Oyuncular: https://fed-oyunu-xxxx.onrender.com
+  * Oyun kurulmuşsa PIN ile katılırlar.
+  * Sunucu boştaysa (10 dakikadır kimse oynamıyorsa) herkes ana sayfadan
+    "Yeni oyun başlat" diyerek botlara karşı oynayabilir ve "🔗 Paylaş" ile
+    arkadaşlarını çağırabilir. Bunun için senin bilgisayarının açık olması
+    gerekmez.
+- Yönetici: https://fed-oyunu-xxxx.onrender.com/yonetici > yönetici şifresi.
+  Telefondan da açılır. Sinevizyon için panelde "Sinevizyon ekranını aç".
+- Yapay zekâ (isteğe bağlı): Render > servis > "Environment" >
+  "Add Environment Variable": ANTHROPIC_API_KEY = anahtarın > "Save".
+  Servis kendini yeniden başlatır. (Panelden girilen anahtar sunucu uyuyunca
+  silinir; ortam değişkeni kalıcıdır.)
+
+D) ÜCRETSİZ PLANDA BİLMEN GEREKENLER
+- Sunucu 15 dakika boyunca hiç ziyaret almazsa uyur. İlk giren kişi
+  yaklaşık 1 dakika bekler, sonra oyun açılır. Oyun sırasında uyumaz.
+- Uyuduğunda ya da yeniden başladığında o anki oyun ve kayıtlar silinir.
+  Gün sonu raporunu ve CSV'yi oyun biter bitmez indir.
+- Render ücretsiz sunucuyu nadiren kendiliğinden yeniden başlatabilir. Önemli
+  bir oyunda kesinti istemiyorsan Render'ın ücretli planına geçebilirsin
+  (uyumaz).
+- Her ay 750 saat ücretsiz çalışma hakkı var; bu oyun için fazlasıyla yeter.
+- Sunucuda aynı anda tek oyun oynanır.
+
+E) GÜNCELLEME
+Yeni sürüm geldiğinde GitHub'daki depoda dosyaları yeniden yükle ("Add file"
+> "Upload files", aynı adlı dosyaların üzerine yazılır). Render otomatik
+olarak yeniden yayınlar.
