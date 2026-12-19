@@ -23,7 +23,7 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'fed-oyunu-ayarlar.json');
 const CLOUD = process.env.RENDER === 'true' || process.env.FED_CLOUD === '1';
 const FIXED_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '') || null;
 let PORT = Number(process.env.PORT) || (CLOUD ? 10000 : 3000);
-const VERSION = '3.2';
+const VERSION = '3.3';
 
 const rid = (n = 16) => crypto.randomBytes(n).toString('hex');
 const now = () => Date.now();
@@ -163,8 +163,12 @@ function clearBots() {
 }
 function botDecisions(n) {
   S.botLockAt[n] = {};
+  for (const p of activePlayers().filter(x => x.bot)) botDecideOne(p, n);
+}
+function botDecideOne(p, n) {
+  S.botLockAt[n] = S.botLockAt[n] || {};
   const pc = S.mode === 'pc' || !humans().length;
-  for (const p of activePlayers().filter(x => x.bot)) {
+  {
     const c = country(p.country), cs = S.countries[p.country];
     const rng = M.mulberry32(hashSeed(S.seed, 'bot', n, p.country));
     const others = activePlayers().filter(x => x.id !== p.id).map(x => Object.assign({ code: x.country, human: !x.bot }, worldInv(x.country)));
@@ -620,6 +624,32 @@ function templateNarration(n, events, results, playerCodes, highlights) {
   if (dis && dis.d > 0.5) parts.push(`${dis.x.c.name} enflasyonu ${trn(dis.d)} puan düşürdü.`);
   parts.push(n < S.settings.totalRounds ? 'Sıradaki tur birazdan başlıyor.' : 'Ve son tur da tamamlandı! Sonuçlar birazdan açıklanacak.');
   return parts.join(' ');
+}
+
+// ---------------- Oyuncunun kendi isteğiyle çıkışı ----------------
+// Lobide ülke boşalır; oyun sürerken ülke bota devredilir (botlar kapalıysa otomatik pilota geçer). Oyuncu isterse PIN ile yeniden katılıp ülkesini bottan geri alabilir.
+function leaveGame(pl) {
+  const code = pl.country, name = pl.name;
+  if (S.phase === 'lobby') {
+    delete S.players[pl.id];
+    if (S.countries[code].playerId === pl.id) S.countries[code].playerId = null;
+    if (S.mode === 'pc' && humans().length) { S.settings.bots = true; fillBots(); }
+  } else if (S.phase === 'finished') {
+    pl.token = rid(16); pl.left = true;
+  } else if (S.settings.bots || S.mode === 'pc') {
+    const used = new Set(activePlayers().map(x => x.name));
+    const nm = B.NAMES.find(x => !used.has('🤖 ' + x)) || ('Bot' + (activePlayers().length + 1));
+    const k = activePlayers().filter(x => x.bot).length;
+    Object.assign(pl, { token: rid(16), name: '🤖 ' + nm, humanName: name, leftAt: S.round, bot: { style: B.STYLE_ORDER[k % B.STYLE_ORDER.length], difficulty: S.settings.botDifficulty } });
+    const n = S.round, d = S.decisions[n] && S.decisions[n][pl.id];
+    if ((S.phase === 'decision' || S.phase === 'countdown') && !(d && d.locked)) botDecideOne(pl, n);
+  } else {
+    pl.kicked = true;
+    if (S.countries[code].playerId === pl.id) S.countries[code].playerId = null;
+  }
+  if (S.pcOwner === pl.id) { const other = humans()[0]; S.pcOwner = other ? other.id : null; }
+  logEvent(`${name} oyundan çıktı (${country(code).name})`);
+  bump();
 }
 
 // ---------------- Tek kişilik oyun (yönetici panelinden ya da bulutta açılış sayfasından) ----------------
@@ -1343,6 +1373,13 @@ async function handleApi(req, res, url) {
     if (b.telemetry) (S.telemetry[S.round] = S.telemetry[S.round] || {})[pl.id] = cleanTel(b.telemetry);
     bump();
     return send(res, 200, { ok: true, locked: !!b.lock });
+  }
+  if (p === '/api/leave' && req.method === 'POST') {
+    const b = await readBody(req);
+    const pl = playerByToken(b.token);
+    if (!pl || pl.bot) return send(res, 200, { ok: true });
+    leaveGame(pl);
+    return send(res, 200, { ok: true });
   }
   if (p === '/api/answer' && req.method === 'POST') {
     const b = await readBody(req);

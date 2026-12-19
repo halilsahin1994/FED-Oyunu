@@ -1,0 +1,30 @@
+Fed Oyunu - Üçüncü taraf bileşenler
+===================================
+
+cloudflared (cloudflared.exe)
+  Copyright Cloudflare, Inc. Apache License 2.0
+  https://github.com/cloudflare/cloudflared
+  Oyunun internet linkini (Cloudflare Quick Tunnel) oluşturmak için kullanılır.
+  Quick Tunnel hizmeti deneme/geliştirme amaçlıdır ve garanti içermez.
+
+Twemoji Country Flags yazı tipi (bayraklar.woff2)
+  Kod: Copyright (c) 2022 TalkJS, MIT License
+  Görseller: Twemoji, Copyright Twitter, Inc. ve katkıda bulunanlar,
+  CC-BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+  https://github.com/talkjs/country-flag-emoji-polyfill
+
+Harita verisi (harita.json)
+  Natural Earth 1:110m ülke sınırları, kamu malı (public domain) - https://www.naturalearthdata.com
+  world-atlas paketi üzerinden dönüştürülmüştür: Copyright 2013-2019 Michael Bostock, ISC License
+  https://github.com/topojson/world-atlas
+  Dönüştürmede (yalnızca hazırlık aşamasında) d3-geo ve topojson-client (ISC) kullanılmıştır.
+
+node-qrcode
+  Copyright (c) 2012 Ryan Day, MIT License
+  https://github.com/soldair/node-qrcode
+
+Node.js
+  Copyright Node.js contributors, MIT License
+  https://nodejs.org
+
+pkg (@yao-pkg/pkg) ile paketlenmiştir - MIT License

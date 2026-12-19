@@ -1,4 +1,4 @@
-FED OYUNU - Savunma Sanayii ve Para Politikası, Yapay Zekâ Denetimli (v3.2)
+FED OYUNU - Savunma Sanayii ve Para Politikası, Yapay Zekâ Denetimli (v3.3)
 ==========================================================================
 
 Dünya haritası üzerinde oynanan, Kahoot benzeri bir merkez bankası ve savunma

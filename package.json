@@ -1,6 +1,6 @@
 {
   "name": "fed-oyunu",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Fed Oyunu - Dünya haritalı savunma sanayii ve para politikası oyunu, yapay zekâ denetimli",
   "main": "server.js",
   "scripts": {

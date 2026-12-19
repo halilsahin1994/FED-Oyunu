@@ -20,7 +20,7 @@
     Object.assign(T, { round, hidden: [], pastes: [], copies: [], typed: 0, deleted: 0, blurs: 0, activeTypingMs: 0, submitAt: null, _hiddenAt: null, _blurAt: null, _lastKey: 0, _dirty: false });
     try { const s = JSON.parse(sessionStorage.getItem('fo_tel_' + round) || 'null'); if (s) Object.assign(T, s, { _hiddenAt: null, _blurAt: null }); } catch (_) { /* yok */ }
   }
-  const inDecision = () => D && D.phase === 'decision' && T.round === D.round;
+  const inDecision = () => !!token && D && D.phase === 'decision' && T.round === D.round;
   const rel = () => (D && D.roundStartedAt ? (serverNow() - D.roundStartedAt) / 1000 : 0);
   function telPayload() { return { hidden: T.hidden, pastes: T.pastes, copies: T.copies, typed: T.typed, deleted: T.deleted, blurs: T.blurs, activeTypingMs: T.activeTypingMs, submitAt: T.submitAt }; }
   function persistTel() { try { sessionStorage.setItem('fo_tel_' + T.round, JSON.stringify(telPayload())); } catch (_) { /* yok */ } }
@@ -189,7 +189,20 @@
     clear(top);
     top.appendChild(h('div', { class: 'topbar' }, h('div', { class: 'wrap' },
       h('div', { class: 'brand' }, h('span', { style: { fontSize: '1.6rem' } }, me.country.flag), h('div', null, h('div', null, me.country.name), h('div', { class: 'small muted' }, me.name + ' · ' + me.country.bank))),
-      h('div', { class: 'row' }, extra || null, D.share ? h('button', { class: 'btn small', onclick: openShare, title: 'Arkadaşlarını davet et' }, '🔗 Paylaş') : null, D.mode === 'pc' && (!D.share || D.share.owner) && hasHostKey() ? h('a', { class: 'btn ghost small', href: '/yonetici', title: 'Yönetici paneline dön' }, '⚙ Yönetici') : null))));
+      h('div', { class: 'row' }, extra || null, D.share ? h('button', { class: 'btn small', onclick: openShare, title: 'Arkadaşlarını davet et' }, '🔗 Paylaş') : null, D.mode === 'pc' && (!D.share || D.share.owner) && hasHostKey() ? h('a', { class: 'btn ghost small', href: '/yonetici', title: 'Yönetici paneline dön' }, '⚙ Yönetici') : null,
+        h('button', { class: 'btn ghost small exitbtn', onclick: leave, title: 'Oyundan çık' }, '🚪 Çıkış')))));
+  }
+  // Çıkış: oyuncu oyundan ayrılır; oyun sürüyorsa ülkesini bot yönetir
+  async function leave() {
+    const msg = D.phase === 'lobby' ? 'Oyundan çıkmak istiyor musun? Ülken boşalacak.'
+      : D.phase === 'finished' ? 'Çıkış yapılsın mı?'
+        : 'Oyundan çıkmak istiyor musun?\n\nÜlkeni bundan sonra bir bot yönetecek. İstersen aynı PIN ile yeniden katılıp ülkeni bottan geri alabilirsin.';
+    if (!confirm(msg)) return;
+    try { await post('/api/leave', { token }); } catch (_) { /* yok */ }
+    try { SES.stopSpeech(); SES.music('off'); } catch (_) { /* yok */ }
+    if (pollerRef) pollerRef.stop();
+    store.del('fo_token'); token = null; screenKey = ''; decEls = null;
+    showJoin('Oyundan çıktın. İstersen yeniden katılabilirsin.');
   }
   function hasHostKey() { try { return !!sessionStorage.getItem('fo_hostkey'); } catch (_) { return false; } }
   // ---------------- Paylaşım (tek kişilik oyunda da link paylaşılabilir) ----------------
