@@ -9,6 +9,36 @@
   };
   let token = store.get('fo_token');
   { const t = new URLSearchParams(location.search).get('t'); if (t) { token = t; store.set('fo_token', t); history.replaceState(null, '', '/'); } }
+  // ---------------- Ses ----------------
+  // Tarayıcılar sesi ancak sayfaya bir dokunuş/tıklama yapıldıktan sonra açar. Bu yüzden ilk dokunuşta ses kilidi açılır.
+  // Varsayılan: tek kişilik/paylaşılan oyunda ses açık; sinevizyonlu çok oyunculu oyunda kapalı (anlatımı sinevizyon yapar). Oyuncu 🔊 düğmesiyle değiştirebilir.
+  const soundPref = () => { const v = store.get('fo_sound'); return v === '1' ? true : v === '0' ? false : null; };
+  const soundOn = () => { const v = soundPref(); return v == null ? !!(D && D.mode === 'pc') : v; };
+  let sndBtn = null;
+  function applySound() {
+    const on = soundOn();
+    SES.setVoice(on); SES.setSfx(on);
+    if (!on || !(D && D.mode === 'pc')) { SES.setMusic(false); SES.music('off'); }
+    updateSoundBtn();
+  }
+  function updateSoundBtn() {
+    if (!sndBtn) return;
+    const on = soundOn();
+    sndBtn.textContent = on ? (SES.enabled ? '🔊' : '🔈 Sesi aç') : '🔇';
+    sndBtn.title = on ? (SES.enabled ? 'Ses açık (kapatmak için dokun)' : 'Sesi açmak için dokun') : 'Ses kapalı (açmak için dokun)';
+    sndBtn.classList.toggle('attn', on && !SES.enabled);
+  }
+  function toggleSound(ev) {
+    if (ev) ev.stopPropagation();
+    if (!SES.enabled) { SES.unlock(); store.set('fo_sound', '1'); }
+    else store.set('fo_sound', soundOn() ? '0' : '1');
+    applySound();
+    if (soundOn()) { SES.play('success'); SES.say('Ses açık!'); } else SES.stopSpeech();
+    if (D) renderWorld();
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(evn => document.addEventListener(evn, () => {
+    if (!SES.enabled) { SES.unlock(); applySound(); if (D) renderWorld(); if (pendingNarrow && soundOn()) { const f = pendingNarrow; pendingNarrow = null; setTimeout(f, 300); } } else SES.resume();
+  }, { passive: true, capture: true }));
   let deviceId = store.get('fo_dev');
   if (!deviceId) { deviceId = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('fo_dev', deviceId); }
   const qs = new URLSearchParams(location.search);
@@ -190,7 +220,9 @@
     top.appendChild(h('div', { class: 'topbar' }, h('div', { class: 'wrap' },
       h('div', { class: 'brand' }, h('span', { style: { fontSize: '1.6rem' } }, me.country.flag), h('div', null, h('div', null, me.country.name), h('div', { class: 'small muted' }, me.name + ' · ' + me.country.bank))),
       h('div', { class: 'row' }, extra || null, D.share ? h('button', { class: 'btn small', onclick: openShare, title: 'Arkadaşlarını davet et' }, '🔗 Paylaş') : null, D.mode === 'pc' && (!D.share || D.share.owner) && hasHostKey() ? h('a', { class: 'btn ghost small', href: '/yonetici', title: 'Yönetici paneline dön' }, '⚙ Yönetici') : null,
+        (sndBtn = h('button', { class: 'btn ghost small sndbtn', onclick: toggleSound }, '🔊')),
         h('button', { class: 'btn ghost small exitbtn', onclick: leave, title: 'Oyundan çık' }, '🚪 Çıkış')))));
+    updateSoundBtn();
   }
   // Çıkış: oyuncu oyundan ayrılır; oyun sürüyorsa ülkesini bot yönetir
   async function leave() {
@@ -722,21 +754,31 @@
 
   // ---------------- Dünya: harita ve tur yayını ----------------
   const isWide = () => window.innerWidth >= 1100;
+  let narrowPlayed = 0, pendingNarrow = null;
   const worldPlayers = () => (D.world.players || []).map(p => Object.assign({}, p, { me: p.code === D.me.country.code }));
   // Dar ekran (telefon): sonuç ekranında küçük harita + akış + "Haritada izle"
   function worldCard() {
     const box = h('div', { class: 'mapholder' }), cap = h('div', { class: 'small', style: { minHeight: '1.4em', margin: '6px 0', fontWeight: 700 } }), feed = h('div', { class: 'feed' });
     const beats = D.world.beats || [];
     let map = null, tok = { stop: false };
-    const btn = h('button', { class: 'btn', onclick: () => {
-      if (!map) return; tok.stop = true; tok = { stop: false }; SES.unlock();
+    const playNarrow = () => {
+      if (!map) return; tok.stop = true; tok = { stop: false };
       const fin = worldPlayers();
       map.update(fin.map(p => Object.assign({}, p, { pi: p.prevPi != null ? p.prevPi : p.pi, g: p.prevG != null ? p.prevG : p.g })), 'results'); map.setZones([]);
-      Harita.playBeats(map, beats, { voice: false, token: tok,
+      SES.stopSpeech();
+      Harita.playBeats(map, beats, { voice: soundOn(), token: tok,
         onBeat: b => { cap.textContent = b.t; if (b.k === 'ekonomi') map.update(fin, 'results'); Harita.beatOverlay(box, b, fin, Math.max(2500, (b.dur - 0.6) * 1000)); },
         onEnd: () => { cap.textContent = ''; map.setZones(Harita.zonesOf(D.lastRound && D.lastRound.events)); } });
-    } }, '▶ Haritada izle');
-    Harita.create(box, { mini: true, mode: 'results' }).then(m => { map = m; m.update(worldPlayers(), 'results'); m.setZones(Harita.zonesOf(D.lastRound && D.lastRound.events)); });
+    };
+    const btn = h('button', { class: 'btn', onclick: () => { SES.unlock(); playNarrow(); } }, '▶ Haritada izle');
+    Harita.create(box, { mini: true, mode: 'results' }).then(m => {
+      map = m; m.update(worldPlayers(), 'results'); m.setZones(Harita.zonesOf(D.lastRound && D.lastRound.events));
+      // Ses açıksa tur yayını telefonda da kendiliğinden sesli oynar (her tur bir kez)
+      if (soundOn() && narrowPlayed !== D.round && beats.length) {
+        if (SES.enabled) { narrowPlayed = D.round; playNarrow(); }
+        else { const r = D.round; pendingNarrow = () => { if (narrowPlayed !== r && D.round === r && D.phase === 'results') { narrowPlayed = r; playNarrow(); } }; }
+      }
+    });
     feed.append(...beats.slice().reverse().map(b => h('div', { class: 'fi small k-' + b.k }, b.t)));
     return h('div', { class: 'card' }, h('div', { class: 'spread' }, h('h3', { style: { margin: 0 } }, '🌍 Dünyada bu tur'), btn), box, cap,
       h('div', { class: 'mapkey' }, Object.values(Harita.STATUS).map(x => h('span', null, h('b', { style: { background: x.color } }), x.label))), h('div', { style: { height: '8px' } }), feed);
@@ -746,7 +788,7 @@
   function renderWorld() {
     const wide = isWide() && D && D.world && D.me;
     document.body.classList.toggle('wide', !!wide);
-    if (D && D.mode === 'pc' && SES.enabled) { SES.setMusic(true); SES.music({ lobby: 'sakin', decision: 'gergin', countdown: 'gergin', processing: 'gergin', results: 'aksiyon', finished: 'sakin' }[D.phase] || 'off'); }
+    if (D && D.mode === 'pc' && SES.enabled && soundOn()) { SES.setMusic(true); SES.music({ lobby: 'sakin', decision: 'gergin', countdown: 'gergin', processing: 'gergin', results: 'aksiyon', finished: 'sakin' }[D.phase] || 'off'); }
     if (!wide) { if (wkey) { clear(side); wkey = ''; wmap = null; wTok.stop = true; } wFirst = false; return; }
     const mode = D.phase === 'results' ? 'results' : D.phase === 'finished' ? 'final' : D.phase === 'lobby' ? 'lobby' : 'decision';
     const k = D.phase + ':' + D.round + ':' + window.innerWidth;
@@ -765,7 +807,7 @@
         wmap.update(fin.map(p => Object.assign({}, p, { pi: p.prevPi != null ? p.prevPi : p.pi, g: p.prevG != null ? p.prevG : p.g, total: p.total - (p.last || 0), last: null })), 'results'); wmap.setZones([]);
         clear(feed); const items = [];
         SES.stopSpeech();
-        Harita.playBeats(wmap, D.world.beats || [], { voice: D.mode === 'pc', token: t2,
+        Harita.playBeats(wmap, D.world.beats || [], { voice: soundOn(), token: t2,
           onBeat: b => { cap.textContent = b.t; items.forEach(x => x.classList.remove('now')); const it = h('div', { class: 'fi now k-' + b.k }, b.t); items.unshift(it); clear(feed).append(...items);
             if (b.k === 'ekonomi') wmap.update(fin, 'results');
             Harita.beatOverlay(box, b, fin, Math.max(2500, (b.dur - 0.6) * 1000)); },

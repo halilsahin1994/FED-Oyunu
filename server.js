@@ -23,7 +23,7 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'fed-oyunu-ayarlar.json');
 const CLOUD = process.env.RENDER === 'true' || process.env.FED_CLOUD === '1';
 const FIXED_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '') || null;
 let PORT = Number(process.env.PORT) || (CLOUD ? 10000 : 3000);
-const VERSION = '3.3';
+const VERSION = '3.4';
 
 const rid = (n = 16) => crypto.randomBytes(n).toString('hex');
 const now = () => Date.now();

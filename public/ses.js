@@ -168,8 +168,10 @@
 
   function stopSpeech() { queue.length = 0; try { speechSynthesis.cancel(); } catch (_) { /* yok */ } speaking = false; }
 
+  // Telefon arka plandan dönünce ses bağlamı askıya alınmış olabilir: her dokunuşta sessizce devam ettir
+  function resume() { try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (_) { /* yok */ } }
   g.SES = {
-    unlock, play, say, stopSpeech, music,
+    unlock, resume, play, say, stopSpeech, music,
     setMusic(v) { musicOn = !!v; duck(speaking); }, get musicOn() { return musicOn; },
     get hasVoice() { return !!(voice || pickVoice()); },
     get enabled() { return enabled; },

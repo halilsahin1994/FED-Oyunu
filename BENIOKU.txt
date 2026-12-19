@@ -1,4 +1,4 @@
-FED OYUNU - Savunma Sanayii ve Para Politikası, Yapay Zekâ Denetimli (v3.3)
+FED OYUNU - Savunma Sanayii ve Para Politikası, Yapay Zekâ Denetimli (v3.4)
 ==========================================================================
 
 Dünya haritası üzerinde oynanan, Kahoot benzeri bir merkez bankası ve savunma
@@ -212,6 +212,13 @@ SORUN GİDERME
 -------------
 - Sinevizyonda ses yok: ekrana tıkla, "Sesli sunumu başlat"ı seç; sol alttaki
   simgeleri kontrol et.
+- Oyuncu ekranında ses yok: Tarayıcılar sesi ancak sayfaya bir kez dokunduktan
+  sonra açar. Sağ üstteki "🔈 Sesi aç" düğmesine (ya da sayfada herhangi bir
+  yere) dokun; düğme 🔊 olur. 🔇 görünüyorsa ses kapalıdır, dokunup aç.
+  Tek kişilik/paylaşılan oyunda ses varsayılan olarak açıktır; sinevizyonlu
+  çok oyunculu oyunda telefonlar sessizdir (anlatımı sinevizyon yapar), isteyen
+  🔊 ile açabilir. iPhone'da yandaki sessiz düğmesi açıksa efekt ve müzik
+  duyulmaz; cihazın ses seviyesini de kontrol et.
 - Ses kadın sesi çıkıyor: açılış ekranındaki "Spiker sesi" listesinden erkek
   sesi seç ya da sayfayı Microsoft Edge ile aç (Microsoft Ahmet).
 - Yönetici paneli sekmesini kapattım: siyah pencerede yazan "Yönetici paneli"
