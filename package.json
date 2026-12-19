@@ -1,0 +1,31 @@
+{
+  "name": "fed-oyunu",
+  "version": "3.2.0",
+  "description": "Fed Oyunu - Dünya haritalı savunma sanayii ve para politikası oyunu, yapay zekâ denetimli",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.26.3"
+  },
+  "bin": "server.js",
+  "pkg": {
+    "assets": [
+      "public/**/*"
+    ],
+    "targets": [
+      "node22-win-x64"
+    ],
+    "outputPath": "dist"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

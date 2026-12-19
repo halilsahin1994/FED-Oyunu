@@ -1,0 +1,15 @@
+# Render Blueprint: Fed Oyunu'nu ücretsiz bir bulut sunucusunda çalıştırır.
+# Render > New + > Blueprint > bu depoyu seç. FED_HOST_KEY (yönetici şifresi) sorulur.
+services:
+  - type: web
+    runtime: node
+    name: fed-oyunu
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: FED_HOST_KEY
+        sync: false
+      - key: NODE_VERSION
+        value: "22"

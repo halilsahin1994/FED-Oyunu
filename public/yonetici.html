@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fed Oyunu · Yönetici</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/stil.css">
+<style>
+  .hwrap { max-width: 1280px; margin: 0 auto; padding: 0 16px 40px; }
+  .hbar { position: sticky; top: 0; z-index: 10; background: rgba(11,21,48,.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .hbar .hwrap { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding-top: 10px; padding-bottom: 10px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 6px; margin: 12px 0 0; flex-wrap: wrap; }
+  .tabs button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 7px 14px; font-weight: 700; cursor: pointer; color: var(--text-2); }
+  .tabs button.on { background: var(--surface-2); color: var(--text); border-color: #3a4f86; }
+  .cols { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .joinbox { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
+  .joinbox img { width: 170px; height: 170px; background: #fff; border-radius: 12px; padding: 8px; }
+  @media (max-width: 560px) { .joinbox { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+  .pinmid { font-size: 2.6rem; font-weight: 900; letter-spacing: .12em; }
+  .copyrow { display: flex; gap: 6px; }
+  .copyrow input { font-size: .85rem; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .flagchip { display: inline-flex; gap: 4px; align-items: center; font-size: .78rem; padding: 2px 7px; border-radius: 6px; background: rgba(143,123,255,.16); color: #d6ceff; margin: 1px 2px; white-space: nowrap; }
+  .flagchip.hot { background: rgba(220,60,61,.2); color: #ffb0b0; }
+  .ok { color: #8ff0a0; font-weight: 800; } .wait { color: var(--text-3); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--text-3); } .dot.on { background: var(--good); }
+  .set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 16px; }
+  .chk { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  .chk input { width: 18px; height: 18px; }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 12px; }
+  @media (max-width: 600px) { .cgrid { grid-template-columns: 1fr; } }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  @media (max-width: 700px) { .three { grid-template-columns: 1fr 1fr; } }
+  .toast { position: fixed; right: 16px; bottom: 16px; background: #1d3a6e; border: 1px solid #3a5fa0; padding: 10px 14px; border-radius: 10px; z-index: 60; font-weight: 700; }
+  td .small { display: block; }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div class="hwrap"><div id="tabs" class="tabs"></div><div id="main"><div class="spinner"></div></div></div>
+<div id="conn" class="conn hidden">Sunucuya bağlanılamıyor…</div>
+<script src="/ortak.js"></script>
+<script src="/yonetici.js"></script>
+</body>
+</html>
