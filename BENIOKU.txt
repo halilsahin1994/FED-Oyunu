@@ -1,0 +1,244 @@
+FED OYUNU - Savunma Sanayii ve Para Politikası, Yapay Zekâ Denetimli (v3.2)
+==========================================================================
+
+Dünya haritası üzerinde oynanan, Kahoot benzeri bir merkez bankası ve savunma
+sanayii oyunu. Her oyuncu bir ülkeyi yönetir: faizi belirler, kendi ülkesinin
+gerçek savunma ürünlerini geliştirir (Türkiye için TUSAŞ, ASELSAN, ROKETSAN,
+HAVELSAN, STM ürünleri), başka ülkelerle anlaşma yapar ve bunun ekonomiye
+etkisini görür. Yapay zekâ denetçi her kararı, gizli teklifleri ve adil oyunu
+denetler.
+
+ÜÇ ŞEKİLDE OYNANIR
+- Tek başına (bu bilgisayarda): Telefon, karekod ve internet gerekmez. Seçtiğin
+  ülkeyi sen, diğerlerini botlar oynar. Aynı pencerede oynanır. İstersen
+  "🔗 Paylaş" ile linki arkadaşlarına gönderirsin; katılan bir botun yerini alır.
+- Arkadaşlarla, internetli: Herkes kendi telefonundan, kendi internetiyle
+  karekodu okutup katılır.
+- Arkadaşlarla, internetsiz: Herkes aynı Wi-Fi'ye ya da bir telefonun
+  hotspot'una bağlanır (hotspot'ta mobil veri kapalı olabilir).
+Çok oyunculu oyunda boş ülkeleri istersen botlar oynar, istersen yalnızca canlı
+oyuncular oynar.
+
+BİLGİSAYARIN KAPALIYKEN DE OYNANSIN MI? Oyunu ücretsiz bir bulut sunucusuna
+koyabilirsin: kalıcı bir link olur (ör. https://fed-oyunu-xxxx.onrender.com),
+herkes istediği zaman kendi telefonundan ya da bilgisayarından girer.
+Adım adım anlatım: BULUT-KURULUM.txt (kaynak kod paketinde).
+
+
+GEREKENLER
+----------
+- Windows 10/11 bilgisayar.
+- Çok oyunculu oyunda oyuncular için akıllı telefon.
+- Sinevizyon/projeksiyon ve hoparlör (seslendirme, müzik ve efektler için).
+- Yapay zekâ için Anthropic API anahtarı ve internet (isteğe bağlı,
+  console.anthropic.com, kullandıkça ücretlendirilir). Anahtar ya da internet
+  yoksa oyun eksiksiz oynanır: senaryolar otomatik kart destesinden gelir,
+  denetimi kural tabanlı kontroller yapar, spiker hazır metinleri okur.
+
+
+BAŞLATMA
+--------
+1. Zip dosyasını bir klasöre çıkart. FedOyunu.exe ile cloudflared.exe AYNI
+   klasörde olmalı (cloudflared.exe yalnızca internetli modda kullanılır).
+2. FedOyunu.exe'ye çift tıkla.
+   - "Windows bilgisayarınızı korudu" uyarısı çıkarsa: "Ek bilgi" > "Yine de çalıştır".
+   - Güvenlik duvarı sorarsa "İzin ver" de (telefonların bağlanabilmesi için).
+3. Siyah bir pencere açılır ve tarayıcıda YÖNETİCİ PANELİ açılır. Oyun boyunca
+   siyah pencereyi KAPATMA.
+4. Panelde "Nasıl oynayacaksınız?" sorusu çıkar:
+
+   👤 TEK BAŞIMA: Adını, ülkeni, toplam ülke sayısını ve bot zorluğunu seç,
+   "Oyuna başla"ya bas. Aynı pencere oyun ekranına döner: solda kararların,
+   sağda dünya haritası ve tur yayını. "Oyunu başlat" ile ilk tur açılır; her
+   tur sonunda "Sonraki tur" ile ilerlersin. Sağ üstteki "⚙ Yönetici" ile
+   panele dönebilirsin.
+   PAYLAŞMA: Tek kişilik oyunda da sağ üstteki "🔗 Paylaş" düğmesi oyunun
+   linkini, karekodunu ve PIN'ini gösterir (kopyala ya da WhatsApp vb. ile
+   gönder). Linke giren arkadaşın bir botun ülkesini devralır; oyun sürerken
+   bile katılabilir (ülkenin o ana kadarki puanı ve geçmişi korunur).
+   Ayrıca yalnızca izlemek isteyenler için "izleme linki" de vardır.
+   Turları ilerletmeyi oyunu kuran kişi yapar. Uzaktaki arkadaşlar için
+   🌐 İnternetli mod açık olmalı; 📶 İnternetsiz modda link yalnızca aynı
+   Wi-Fi'dekilerde çalışır.
+
+   👥 ARKADAŞLARLA: "Çok oyunculu lobiyi aç".
+   a) "Katılım ve bağlantı" kartında 🌐 İnternetli ya da 📶 İnternetsiz seç.
+      İnternetsizde bilgisayar ve tüm telefonlar aynı Wi-Fi'ye ya da aynı
+      telefon hotspot'una bağlanmalı. Bazı Android telefonlar "Bu ağın
+      internet erişimi yok" der: "Bağlı kal" seçilmeli.
+   b) (İsteğe bağlı) "🤖 Botlar" kartında "Boş ülkeleri botlar oynasın"ı aç,
+      toplam ülke sayısını ve zorluğu seç.
+   c) "📺 Sinevizyon ekranını aç", sekmeyi sinevizyona taşı, F11 ile tam ekran
+      yap, "Sesli sunumu başlat"a bas (tarayıcılar sesi ancak bir tıklamadan
+      sonra açar). Seslendirme için Microsoft Edge önerilir.
+   d) Oyuncular karekodu okutur, PIN'i ve adını yazar, ülkesini seçer.
+   e) "Oyunu başlat". Sonrası otomatik akar: herkes kararını kilitleyince ya
+      da süre bitince geri sayım; tur işlenir; harita üzerinde tur yayını
+      oynar; ardından sıradaki tur kendiliğinden başlar. "Duraklat" her an
+      kullanılabilir.
+5. Oyun sonunda podyum, ödüller ve harita sinevizyonda çıkar. "Rapor ve tekrar
+   oynatma" sekmesinde gün sonu denetim raporu, "Ya olmasaydı?" analizi ve
+   CSV/JSON verisi var.
+
+
+OYUN NASIL İŞLER
+----------------
+- 14 ülke: ABD, Almanya, Fransa, İtalya, Türkiye, Japonya, Birleşik Krallık,
+  Çin, Hindistan, Brezilya, Kanada, Güney Kore, Meksika, Güney Afrika.
+  (Gerçekte Almanya, Fransa ve İtalya'nın faizini Avrupa Merkez Bankası ortak
+  belirler; oyunda her biri kendi faizini belirler.)
+- Her tur bir çeyrek: öncelik, politika faizi, zorunlu karşılık, kur
+  müdahalesi, savunma hamlesi, isteğe bağlı satış teklifi ve kısa gerekçe.
+- Tur puanı = makro istikrar (%30) + aynı koşullarda Taylor kuralını uygulayan
+  merkez bankasına göre başarı (%40) + denetim/yönetişim (%30).
+
+SAVUNMA SANAYİİ
+- 8 kategori: silahlı İHA, taarruz helikopteri, hava savunma, muharip uçak,
+  fırkateyn, siber savunma, füze, dron savar. Her ülke kendi gerçek ürününü
+  geliştirir. Türkiye: ANKA-3, T129 ATAK, SİPER, KAAN, İstif sınıfı fırkateyn,
+  HAVELSAN Kalkan ve Bariyer, ROKETSAN TAYFUN, ASELSAN İHTAR. Diğerleri: F-35,
+  Rafale, Eurofighter, IRIS-T SLM, Storm Shadow, BrahMos, KF-21, J-20 vb.
+- Yerlilik oranı yüksek ürün ekonomiye daha çok katkı yapar ve ihraç edilir.
+- Tedarik zinciri darboğazı: aynı alt sisteme çok ülke yüklenirse gecikme ve
+  maliyet artar.
+- Türkiye'nin ürünleri envantere girdiğinde sinevizyonda "YERLİ VE MİLLİ"
+  vitrini açılır ve spiker coşkuyla duyurur. Diğer ülkelerin ürünleri yalnızca
+  bilgi olarak gösterilir.
+
+ANLAŞMALAR
+- Gerçek alıcı ülkelerden ihracat teklifleri gelir (Polonya, Endonezya, Katar,
+  Azerbaycan, Brezilya vb.). Kabul edilen satış haritada okla ve uçan ürün
+  ikonuyla gösterilir.
+- Oyuncular birbirine satış teklif edebilir: alıcı gelecek tur kabul ya da
+  reddeder. Satıcının döviz geliri ve büyümesi artar; alıcının caydırıcılığı
+  hemen yükselir ama yerli sanayiye katkısı olmaz. Botlar da teklif verir ve
+  yanıtlar.
+- Şüpheli teklifler aracı firmalardan gelir ve gizli teklif (ikilem) olarak
+  denetlenir.
+
+SENARYOLAR (TAMAMEN OTOMATİK)
+- Her turun olayı otomatik gelir; kimsenin seçmesi gerekmez. Olumlu ve olumsuz
+  olaylar dengelidir. Bazı turlarda süre ortasında "⚡ Son dakika" da patlar.
+- Olumsuz: petrol şoku, resesyon, bankacılık krizi, siber saldırı, ambargo,
+  çip krizi, Kızıldeniz'de ticaret yolu saldırıları, Rusya–Ukrayna savaşı.
+- Savaş ateşkese kadar sürer: haritada savaş bölgesi, cephe hattı ve patlama
+  efektleri görünür; enerji fiyatları ve Avrupa ekonomileri etkilenir, dünyada
+  hava savunma ve mühimmat talebi artar.
+- Olumlu: petrol ve doğalgaz keşfi, büyük yabancı yatırım, kredi notu artışı,
+  turizm rekoru, serbest ticaret anlaşması, rekor hasat, ateşkes, savunma
+  fuarı ve Türkiye için "yerli ve milli atılım" haberleri (ASELSAN GÖKDENİZ,
+  GÖKBERK, EJDERHA; TUSAŞ HÜRJET; ROKETSAN ATMACA, ALKA, MİDLAS; HAVELSAN
+  ADVENT, BARKAN ve KOVAN iş yönetim sistemi vb.). Yalnızca gerçek ürünler
+  ve kamuya açık bilgilerle tanımlanır.
+- Gelişmiş: Yönetici dilerse "Senaryo" sekmesindeki kapalı bölümden olayı elle
+  değiştirebilir; gerek yoktur.
+
+EKRANLAR
+- Sinevizyon: dünya haritası. Lobide katılan ülkeler yanar; karar süresinde kim
+  kararını verdi görünür; sonuçta "tur yayını" oynar: faiz kararları, yeni
+  projeler, envantere girenler (ürün vitrini), ihracat ve ülkeler arası
+  anlaşmalar (uçan ikonlar), denetçinin yakaladıkları, ekonomik durum ve
+  liderlik. Her ülkenin kartında puanı, enflasyonu, büyümesi ve durumu (★ altın
+  bölge / ▲ enflasyon yüksek / ▼ durgunluk / ● dengede) yazar.
+  Kısayollar: M efekt, N seslendirme, B müzik, R yayını tekrar oynat, F tam ekran.
+- Telefon: kararlar, anlaşma kartları, turun faturası, katkı grafikleri ve
+  "🌍 Dünyada bu tur" haritası ("Haritada izle").
+- Bilgisayarda oynarken (geniş ekran): sağda büyük harita ve tur yayını.
+
+
+DENETİM VE ADİL OYUN
+--------------------
+Denetçi her turda TÜM ülkeleri (canlı oyuncular ve botlar, Türkiye dahil)
+aynı kurallarla tarar; hiçbir ülkeye ayrıcalık ya da ek denetim yoktur.
+- Ülke usulsüzlükleri (gizli teklifler): her ülkeye aynı kurala göre gelir.
+  Canlı oyuncu kendi karar verir, botlar kişiliklerine göre (bazıları kabul
+  eder). Türleri: "danışmanlık" komisyonu, sahte yerlilik beyanı, rekabetsiz
+  alım, test raporu tahrifatı, şüpheli son kullanıcıya satış, rezerv makyajı
+  (swapla şişirilmiş rezerv), hükümete kayıt dışı finansman, faiz kararının
+  önceden sızdırılması. Kabul edilen her teklif aynı tespit modeliyle
+  incelenir; bazıları yakalanır, bazıları kaçar.
+- Yakalanan her usulsüzlük açıkça anlatılır: NE OLDU, KANITLAR (kırmızı
+  bayraklar), İHLAL EDİLEN KURAL, TESPİT YÖNTEMİ ve SONUÇ. Sinevizyonda
+  kırmızı "DENETÇİ USULSÜZLÜK YAKALADI" kartı açılır ve spiker okur.
+- Her turun sonunda "🔍 Denetim taraması" ve "🌍 Denetim masası" tüm
+  ülkelerin sonucunu gösterir: kaç ülke tarandı, kaç usulsüzlük, kaç yüksek
+  riskli politika bulgusu, kaç ülke temiz. Her bulguda "Neden önemli?"
+  açıklaması vardır.
+- Oyun sonunda denetçinin KAÇIRDIĞI usulsüzlükler de tüm ülkeler için
+  açıklanır.
+- Oyuncu davranışı (oyundan ayrılma, dışarıdan yapıştırma, kopyalama, yazma
+  hızı, benzer gerekçe, aynı cihaz, YZ üslubu): Botların ekranı olmadığı için
+  yalnızca canlı oyuncuda ölçülebilir ve yalnızca oyuncunun kendisine ve
+  yöneticiye gösterilir. Bu yüzden tek kişilik oyunda bu tür bulgular yalnızca
+  senin ülkende çıkar; bu bir ülke usulsüzlüğü değildir.
+Denetçi bulgu için oyuncuya tek cümlelik soru sorar. Nihai görüşte kural
+tabanlı görüş taban kabul edilir; YZ yalnızca daha sıkı görüş önerebilir.
+Göstergeler kesin kanıt değil, "kırmızı bayrak"tır.
+
+
+İNTERNET OLMADAN NELER ÇALIŞIR?
+-------------------------------
+Harita, ses efektleri, müzik, botlar, senaryolar, denetim, rapor ve tekrar
+oynatma internetsiz çalışır. Yalnızca yapay zekâ (YZ denetçi, YZ senaryo ve YZ
+spiker metni) internet ister; internet yoksa otomatik olarak kural tabanlı ve
+hazır metinlere geçilir.
+
+SESLENDİRME (ERKEK SPİKER)
+--------------------------
+Spiker canlı, ünlemli ve heyecanlı okur; Türkiye'nin gelişmelerinde daha
+coşkulu ve vurguludur. Varsayılan ses ERKEK sestir:
+- En iyisi: ekranı Microsoft Edge ile açın; internet varsa doğal erkek ses
+  "Microsoft Ahmet" kullanılır.
+- İnternetsiz: Windows'un Türkçe erkek sesi "Microsoft Tolga" (Ayarlar >
+  Saat ve dil > Konuşma > Türkçe ses paketi).
+- Cihazda Türkçe erkek ses yoksa mevcut ses daha kalın okutulur.
+Sinevizyonun açılış ekranında ve tek kişilik oyunun lobisinde "🎙️ Spiker
+sesi" seçicisi ve "Sesi dene" düğmesi vardır; listeden başka bir ses de
+seçebilirsiniz (seçim o tarayıcıda hatırlanır).
+
+
+GİZLİLİK
+--------
+Adlar, kararlar, gerekçeler ve telemetri bu bilgisayarda (fed-oyunu-kayit.json)
+saklanır. YZ açıksa değerlendirme için Anthropic API'sine gönderilir (botlar
+hariç). Kamera, mikrofon veya konum kullanılmaz. API anahtarı yalnızca bu
+bilgisayarda tutulur. Sinevizyon ekranı yönetici anahtarını içermez.
+
+Ürün ve şirket adları gerçektir; maliyet, süre, yerlilik ve etki parametreleri
+temsilidir. Savaş, kriz ve keşif olayları oyun senaryosudur.
+
+
+SORUN GİDERME
+-------------
+- Sinevizyonda ses yok: ekrana tıkla, "Sesli sunumu başlat"ı seç; sol alttaki
+  simgeleri kontrol et.
+- Ses kadın sesi çıkıyor: açılış ekranındaki "Spiker sesi" listesinden erkek
+  sesi seç ya da sayfayı Microsoft Edge ile aç (Microsoft Ahmet).
+- Yönetici paneli sekmesini kapattım: siyah pencerede yazan "Yönetici paneli"
+  adresini tarayıcıya yapıştır.
+- Link "http://172.20.10.x:3000" ya da "http://192.168.x.x" gibi görünüyor:
+  Bu yerel ağ adresidir ve yalnızca aynı Wi-Fi'deki/hotspot'taki kişilerde
+  çalışır. İnternet linki (https://...trycloudflare.com) oluşmamış demektir.
+  🌐 İnternetli modda panel artık yerel adresi göstermez, hatanın nedenini
+  yazar ve linki kendiliğinden bir kez daha (HTTP/2 ile) dener.
+- İnternet linki oluşmuyor: cloudflared.exe, FedOyunu.exe ile AYNI klasörde
+  mi? Zip'i klasöre çıkarmadan çalıştırma. Antivirüs cloudflared.exe'yi
+  engellemiş olabilir. Kurum ağı tünel bağlantısını engelliyor olabilir: kendi
+  telefonunun hotspot'una bağlanıp "yeniden dene"ye bas. Hiç olmazsa
+  📶 İnternetsiz moda geç ya da oyunu buluta koy (BULUT-KURULUM.txt).
+- Port 3001, 3002...: Program zaten açık olabilir; önceki siyah pencereyi
+  kapatıp yeniden başlat.
+- İnternetsiz modda telefon bağlanamıyor: bilgisayar ve telefon aynı ağda mı?
+  Birden fazla yerel adres varsa panelde doğru adresi seç. Windows güvenlik
+  duvarında FedOyunu'na izin verildiğinden emin ol.
+- Program kapandı: tekrar aç, oyun kaldığı yerden devam eder.
+- Mac / Linux: "kaynak kod" paketini kullan (Node.js 20+; "npm install" ve
+  "node server.js").
+
+
+LİSANSLAR
+---------
+Bkz. LISANSLAR.txt (harita: Natural Earth, kamu malı; cloudflared: Apache 2.0;
+bayraklar: Twemoji, CC-BY 4.0; qrcode: MIT; Node.js: MIT). Ürün ve şirket
+adları ilgili sahiplerine aittir; yalnızca eğitim amaçlı simülasyonda
+tanımlayıcı olarak kullanılmıştır.
