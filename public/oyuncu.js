@@ -154,11 +154,12 @@
       h('div', { style: { height: '10px' } }), joinBtn, err2);
     const soloBox = h('div');
     app.append(h('div', { class: 'hero' }, h('div', { class: 'brand', style: { justifyContent: 'center' } }, h('span', { class: 'logo' }, '🏦'), 'FED OYUNU'),
-      h('h1', null, 'Merkez Bankası Simülasyonu'), h('p', { class: 'muted' }, 'Bir ülkenin merkez bankasını yönet. Yapay zekâ denetçi her kararını inceliyor.')), step1, step2, soloBox);
+      h('h1', null, 'Merkez Bankası Simülasyonu'), h('p', { class: 'muted' }, 'Bir ülkenin merkez bankasını yönet. Yapay zekâ denetçi her kararını inceliyor.'),
+      h('button', { class: 'btn', style: { marginTop: '6px' }, onclick: () => REHBER.slides() }, '🎓 Nasıl oynanır? (2 dakika)')), step1, step2, soloBox);
     // Bulut sürümü: sunucu boştaysa PIN'siz yeni oyun kurulabilir (botlara karşı; "Paylaş" ile arkadaşlar çağrılır)
     if (!pin) fetch('/api/lobbyinfo' + (token ? '?token=' + encodeURIComponent(token) : ''), { cache: 'no-store' }).then(r => r.json()).then(info => {
       if (!info || !info.cloud) return;
-      if (!info.soloAllowed) { soloBox.append(h('p', { class: 'small muted center' }, 'Şu an sunucuda bir oyun sürüyor. Katılmak için PIN\'i oyunu kuran kişiden iste.')); return; }
+      if (!info.soloAllowed) { soloBox.append(h('p', { class: 'small muted center' }, info.multi ? 'Sunucu şu an dolu (çok sayıda oyun açık). Birkaç dakika sonra sayfayı yenile ya da arkadaşından PIN iste.' : 'Şu an sunucuda bir oyun sürüyor. Katılmak için PIN\'i oyunu kuran kişiden iste.')); return; }
       soloBox.append(soloCard(info.countries));
     }).catch(() => {});
 
@@ -322,6 +323,8 @@
   function showLobby() {
     const me = D.me, c = me.country;
     decEls = null;
+    // Tek kişilik oyunda ilk kez gelene kısa eğitim (bir kez)
+    if (D.mode === 'pc' && !store.get('fo_slides_v1') && !document.querySelector('.modal')) setTimeout(() => { if (!document.querySelector('.modal')) REHBER.slides(() => store.set('fo_slides_v1', '1')); }, 600);
     topBar(h('span', { class: 'pill' }, 'Lobi'));
     const parts = [
       h('div', { class: 'card center' }, h('div', { style: { fontSize: '3rem' } }, c.flag), h('h2', null, 'Hoş geldin, ' + me.name + '!'),
@@ -334,15 +337,15 @@
     ];
     if (D.share) parts.push(shareCard());
     if (D.mode === 'pc') parts.push(h('div', { class: 'card center' }, h('h3', null, '🔊 Spiker'), h('p', { class: 'small muted', style: { margin: 0 } }, 'Geniş ekranda tur yayını sesli anlatılır.'), FO.voicePicker()));
-    if (me.catalog) parts.push(h('div', { class: 'card' }, h('h3', null, '🛡️ Savunma sanayii projelerin'), h('p', { class: 'small muted', style: { marginTop: 0 } }, 'Oyun boyunca en fazla 2 projeyi aynı anda yürütebilirsin.'),
+    if (me.catalog) parts.push(h('div', { class: 'card' }, h('h3', null, '🛡️ Savunma sanayii projelerin'), h('p', { class: 'small muted', style: { marginTop: 0 } }, 'İstediğin kadar projeyi aynı anda yürütebilirsin; ama her proje bütçe harcar ve enflasyonu biraz artırır.'),
       h('div', { class: 'pgrid' }, me.catalog.map(p => h('div', { class: 'pcard' }, h('span', { class: 'pn' }, p.icon + ' ' + p.product), h('div', { class: 'muted' }, p.maker), h('div', null, p.duration + ' tur · ' + fmt(p.costRound, 1) + ' mlr $/tur · yerlilik %' + Math.round(p.local * 100)))))));
     parts.push(howTo());
     clear(app).append(...parts);
   }
   function howTo() {
-    return h('div', { class: 'card' }, h('h3', null, '🎮 Nasıl oynanır?'), h('ul', { class: 'small', style: { paddingLeft: '18px', margin: 0 } },
+    return h('div', { class: 'card' }, h('div', { class: 'spread' }, h('h3', null, '🎮 Nasıl oynanır?'), h('button', { class: 'btn primary small', onclick: () => REHBER.slides() }, '🎓 Kısa eğitimi aç')), h('ul', { class: 'small', style: { paddingLeft: '18px', margin: 0 } },
       h('li', null, 'Oyun ' + D.totalRounds + ' turdan oluşur; her tur bir çeyrektir ve ' + Math.round(D.roundSeconds / 60 * 10) / 10 + ' dakika sürer. Kararını verip "Kilitle" dediğinde onaylamış olursun; herkes kilitleyince geri sayım başlar.'),
-      h('li', null, 'Her turda önceliğini seç, faizi, zorunlu karşılığı ve kur müdahalesini ayarla; savunma sanayii projelerini yönet ve kararını kısaca gerekçelendir.'),
+      h('li', null, 'Her turda önceliğini seç, faizi ve kur müdahalesini ayarla; istersen ek araçları (zorunlu karşılık, yönlendirme, tahvil, kredi sınırı) kullan; savunma projelerini yönet ve kararını kısaca gerekçelendir. Danışman her turda öneri ve tahmini sonuç gösterir.'),
       h('li', null, 'Projeler tamamlanınca "envantere girer": potansiyel büyüme, istihdam ve caydırıcılık artar, ihracat teklifleri gelir. Aynı alt sisteme (motor, çip…) çok ülke yüklenirse tedarik darboğazı oluşur.'),
       h('li', null, 'Bazen "gizli teklif" alırsın. Kabul etmek kısa vadede kazandırır ama denetçi yakalayabilir. Yakalanırsan savunma yapma hakkın olur.'),
       h('li', null, 'Puan = makro istikrar (%30) + kural bazlı merkez bankasına göre başarı (%40) + denetim/yönetişim (%30). Oyundan çıkıp başka uygulamaya geçmek ve dışarıdan metin yapıştırmak bulgu olarak raporlanır.')));
@@ -360,11 +363,66 @@
     const me = D.me, st = me.st, n = D.round;
     if (T.round !== n) resetTel(n);
     try { draft = JSON.parse(sessionStorage.getItem('fo_draft_' + n) || 'null'); } catch (_) { draft = null; }
-    if (!draft) draft = me.decision ? JSON.parse(JSON.stringify(me.decision)) : { i: st.i, rr: st.rr, fxDir: 'yok', fxLevel: 0, priority: null, gerekce: '', def: { type: 'yok' }, offer: null, dilemma: null, deal: null, dealReplies: {} };
+    if (!draft) draft = me.decision ? JSON.parse(JSON.stringify(me.decision)) : { i: st.i, rr: st.rr, fxDir: 'yok', fxLevel: 0, guide: 0, qe: 0, credit: 0, priority: null, gerekce: '', def: { type: 'yok' }, offer: null, dilemma: null, deal: null, dealReplies: {} };
     if (!draft.def) draft.def = { type: 'yok' };
     if (!draft.dealReplies) draft.dealReplies = {};
+    for (const k of ['guide', 'qe', 'credit']) if (draft[k] == null) draft[k] = 0;
     const locked = !!(me.decision && me.decision.locked);
-    const saveDraft = () => { try { sessionStorage.setItem('fo_draft_' + n, JSON.stringify(draft)); } catch (_) { /* yok */ } };
+    const coachOn = !(D.flow && D.flow.coach === false);
+    const soloHuman = (D.world && D.world.players ? D.world.players.filter(x => !x.bot).length : 2) <= 1;
+    const saveDraft = () => { try { sessionStorage.setItem('fo_draft_' + n, JSON.stringify(draft)); } catch (_) { /* yok */ } schedulePreview(); };
+    // ---- Danışman ve tahmini sonuç ----
+    let pv = null, pvTimer = null, pvSeq = 0;
+    const coachBox = h('div', null, h('p', { class: 'small muted' }, 'Danışman durumunu inceliyor…'));
+    const pvBox = h('div', null, h('p', { class: 'small muted' }, 'Tahmin hesaplanıyor…'));
+    function schedulePreview() { if (!coachOn || locked) return; clearTimeout(pvTimer); pvTimer = setTimeout(runPreview, 280); }
+    async function runPreview() {
+      const seq = ++pvSeq;
+      try {
+        const r = await post('/api/preview', { token, i: draft.i, rr: draft.rr, fxDir: draft.fxDir, fxLevel: draft.fxLevel, guide: draft.guide, qe: draft.qe, credit: draft.credit, priority: draft.priority, gerekce: draft.gerekce, def: draft.def, offer: draft.offer });
+        if (seq !== pvSeq || !r.ok) return;
+        pv = r; renderCoach(); renderPv(); drawRate(); renderTools();
+      } catch (_) { /* yok */ }
+    }
+    const fp = v => '%' + fmt(v, 2);
+    function renderCoach() {
+      clear(coachBox);
+      if (!pv) return;
+      coachBox.append(h('ul', { class: 'tips' }, pv.tips.map(t => h('li', { class: 'tip-' + t.k }, t.t))),
+        h('div', { class: 'coachbtns' },
+          h('button', { class: 'btn primary', onclick: applyAdvice }, '✨ Önerilen ayarları uygula'),
+          h('button', { class: 'btn', onclick: () => REHBER.slides() }, '🎓 Nasıl oynanır?'),
+          h('button', { class: 'btn ghost', onclick: () => REHBER.tour() }, '🧭 Ekranı tanıt')));
+    }
+    function applyAdvice(ev) {
+      if (!pv) return;
+      const a = pv.advice;
+      draft.i = a.best; draft.guide = a.tools.guide; draft.qe = a.tools.qe; draft.credit = a.tools.credit;
+      draft.priority = a.priority || draft.priority || (pv.now.pi - pv.target > 1 ? 'enflasyon' : pv.now.y < -1 ? 'buyume' : 'enflasyon');
+      if (pv.now.months != null && pv.now.months < 3 && draft.fxDir === 'sat') { draft.fxDir = 'yok'; draft.fxLevel = 0; }
+      saveDraft(); renderPrio(); drawRate(); renderFx(); drawRr(); renderTools();
+      const b = ev && ev.currentTarget; if (b) { b.textContent = '✓ Öneriler uygulandı'; setTimeout(() => { b.textContent = '✨ Önerilen ayarları uygula'; }, 1800); }
+    }
+    function renderPv() {
+      clear(pvBox);
+      if (!pv) return;
+      const t = pv.target, a = pv.now, b = pv.next;
+      const better = (x0, x1, ref) => Math.abs(x1 - ref) < Math.abs(x0 - ref) - 0.05 ? 'good' : Math.abs(x1 - ref) > Math.abs(x0 - ref) + 0.05 ? 'bad' : '';
+      const depTxt = x => (x > 0 ? '+' : '') + fmt(x) + '%';
+      const tr = (label, v0, v1, cls, hint) => h('tr', null, h('td', null, label, hint ? h('div', { class: 'small muted' }, hint) : null), h('td', null, v0), h('td', { class: 'muted' }, '→'), h('td', { class: cls }, h('b', null, v1)));
+      pvBox.append(...[h('table', { class: 'pvt' }, h('tbody', null,
+        tr('Enflasyon', fp(a.pi), fp(b.pi), better(a.pi, b.pi, t), 'hedef %' + fmt(t, 0)),
+        tr('Büyüme', fp(a.g), fp(b.g), b.y > a.y + 0.05 ? 'good' : b.y < a.y - 0.05 ? 'bad' : '', 'yıllık'),
+        tr('İşsizlik', fp(a.u), fp(b.u), b.u < a.u - 0.05 ? 'good' : b.u > a.u + 0.05 ? 'bad' : ''),
+        tr('Kur', depTxt(a.dep), depTxt(b.dep) + (Math.abs(b.dep) < 0.05 ? ' (sabit)' : b.dep > 0 ? ' (değer kaybı)' : ' (değer kazancı)'), Math.abs(b.dep) <= 3 ? 'good' : 'bad', 'çeyreklik; + = değer kaybı'),
+        b.months != null ? tr('Rezerv', fmt(a.months) + ' ay', fmt(b.months) + ' ay', b.months >= 3 ? (b.months >= a.months ? 'good' : '') : 'bad', 'ithalat karşılama') : null)),
+        h('div', { class: 'pvscore ' + (pv.score.benchmark >= 50 ? 'good' : 'bad') }, 'Tahmini tur puanı: ', h('b', null, pv.score.total + '/100'),
+          h('span', { class: 'small' }, ' · ölçüte göre başarı ' + Math.round(pv.score.benchmark) + (pv.score.benchmark >= 50 ? ' (ölçütün önündesin)' : ' (ölçütün gerisindesin)'))),
+        pv.flags.length ? h('div', { class: 'pvflags' }, pv.flags.map(f => h('div', null, '⚠️ ', h('b', null, 'Denetçi uyarısı: ' + f.baslik), ' — ' + f.aciklama, f.neden ? h('div', { class: 'small muted' }, f.neden) : null)))
+          : h('div', { class: 'small good', style: { marginTop: '6px' } }, '✓ Bu kararla denetçinin politika uyarısı beklenmiyor. Gerekçe yazmayı unutma.'),
+        pv.defense && pv.defense.length ? h('div', { class: 'small muted', style: { marginTop: '6px' } }, '🛡️ ' + pv.defense.join(' · ')) : null,
+        h('p', { class: 'small muted', style: { margin: '6px 0 0' } }, 'Tahmin bu çeyreğin gelişmelerini içerir; diğer ülkelerin kararları, sürpriz haberler ve şans etkileri sonucu değiştirebilir.')].filter(Boolean));
+    }
     const timer = h('div', { class: 'timer' }, '–:––');
     topBar(h('div', { class: 'row' }, h('span', { class: 'pill' }, 'Tur ' + n + '/' + D.totalRounds), timer));
     const banner = eventsBanner();
@@ -379,9 +437,18 @@
     const defs = chartDefs(seriesFromHistory(), D.totalRounds);
     const rateChart = h('div', { class: 'chartbox' });
     const rateVal = h('div', { class: 'n' }), rateChg = h('div', { class: 'c' });
+    const rateHint = h('div', { class: 'small', style: { margin: '6px 0 0' } }), rateFx = h('p', { class: 'small muted', style: { margin: '4px 0 0' } });
     const drawRate = () => {
       rateVal.textContent = '%' + fmt(draft.i, 2);
       const d = draft.i - st.i; rateChg.textContent = Math.abs(d) < 0.001 ? 'değişiklik yok' : signed(d) + ' puan';
+      if (pv && pv.advice) {
+        const a = pv.advice, inR = draft.i >= a.lo - 1e-9 && draft.i <= a.hi + 1e-9, onStep = !inR && Math.abs(draft.i - a.best) < 0.01;
+        rateVal.parentElement.classList.toggle('inrange', inR || onStep); rateVal.parentElement.classList.toggle('outrange', !inR && !onStep);
+        rateHint.textContent = (inR ? '✅ Önerilen aralıktasın. ' : onStep ? '✅ Önerilen kademeli adımdasın. ' : '🧭 ') + 'Önerilen ' + fp(a.best) + (a.hi > a.lo ? ' (uygun aralık ' + fp(a.lo) + '–' + fp(a.hi) + ')' : '') + ' · kural bazlı ölçüt ' + fp(a.iT);
+      }
+      rateFx.textContent = d > 0.001 ? '↑ Faiz artışı neyi tetikler? Krediler pahalanır, talep ve enflasyon 1–2 çeyrekte düşer; paran değerlenir; büyüme yavaşlar, işsizlik artabilir.'
+        : d < -0.001 ? '↓ Faiz indirimi neyi tetikler? Kredi ve harcama canlanır, büyüme desteklenir; ama enflasyon ve kur baskısı artabilir.'
+          : 'Faizi sabit tutmak mevcut duruşu korur. Enflasyon hedefin üzerindeyse faizin beklenen enflasyondan yüksek olmasına dikkat et.';
       lineChart(rateChart, Object.assign({}, defs.i, { ghost: { x: n, y: draft.i }, title: 'Politika faizi', subtitle: 'kesikli = senin kararın' }));
     };
     const setI = dv => { draft.i = Math.max(-1, Math.min(100, Math.round((draft.i + dv) * 4) / 4)); saveDraft(); drawRate(); };
@@ -392,6 +459,23 @@
     const drawRr = () => { rrVal.textContent = '%' + fmt(draft.rr, 1); const d = draft.rr - st.rr; rrChg.textContent = Math.abs(d) < 0.001 ? 'değişiklik yok' : signed(d, 1) + ' puan'; };
     const setRr = dv => { draft.rr = Math.max(0, Math.min(40, Math.round((draft.rr + dv) * 2) / 2)); saveDraft(); drawRr(); };
     const rrStep = h('div', { class: 'stepper' }, h('button', { onclick: () => setRr(-2) }, '−2'), h('button', { onclick: () => setRr(-0.5) }, '−½'), h('div', { class: 'val' }, rrVal, rrChg), h('button', { onclick: () => setRr(0.5) }, '+½'), h('button', { onclick: () => setRr(2) }, '+2'));
+
+    // Ek araçlar: zorunlu karşılık, ileriye dönük yönlendirme, tahvil, kredi sınırı
+    const toolsBox = h('div');
+    const GUIDE_FX = { '-1': 'Gevşek mesaj ("faizler bir süre düşük kalacak"): büyümeyi destekler ama enflasyon yüksekken güveni zedeler.', 0: 'Nötr: piyasaya ek bir mesaj verilmez.', 1: 'Sıkı mesaj ("gerekirse daha da sıkılaştırırız"): beklentileri aşağı çeker, parayı destekler. Bu turda faizi indirirsen çelişki olur, güven düşer.' };
+    const QE_FX = v => v < 0 ? 'Tahvil satışı (parasal sıkılaştırma): uzun vadeli faizler yükselir; büyüme ve enflasyon yavaşlar, para değerlenir.' : v > 0 ? 'Tahvil alımı (parasal genişleme): uzun vadeli faizler düşer, büyüme desteklenir; ama enflasyon ve kur baskısı artar' + (me.country.reserveCurrency ? '.' : ', gelişmekte olan ülkede risk primi de yükselir.') : 'Bilanço değişmez.';
+    const CREDIT_FX = { '-1': 'Gevşek sınır: kredi ve büyüme hızlanır; enflasyon ve finansal risk artar.', 0: 'Normal kredi koşulları.', 1: 'Sıkı sınır: kredi ve enflasyon yavaşlar, finansal risk azalır; büyüme biraz düşer.' };
+    function renderTools() {
+      clear(toolsBox);
+      const rec = pv && pv.advice ? pv.advice.tools : null;
+      const seg = (key, opts) => { const sg = h('div', { class: 'seg', style: { gridTemplateColumns: 'repeat(' + opts.length + ', 1fr)' } }); for (const [v, l] of opts) sg.appendChild(h('button', { class: draft[key] === v ? 'sel' : '', onclick: () => { draft[key] = v; saveDraft(); renderTools(); } }, l, rec && rec[key] === v ? h('span', { class: 'star', title: 'Danışmanın önerisi' }, ' ★') : null)); return sg; };
+      toolsBox.append(
+        h('div', { class: 'tool' }, h('div', { class: 'tl' }, '🏛️ Zorunlu karşılık oranı'), rrStep, h('p', { class: 'small muted' }, 'Artırmak bankaların kredi verebileceği parayı azaltır: kredi, talep ve enflasyon yavaşlar. Azaltmak krediyi canlandırır.')),
+        h('div', { class: 'tool' }, h('div', { class: 'tl' }, '📣 İleriye dönük yönlendirme'), seg('guide', [[-1, 'Gevşek'], [0, 'Nötr'], [1, 'Sıkı']]), h('p', { class: 'small muted' }, GUIDE_FX[draft.guide])),
+        h('div', { class: 'tool' }, h('div', { class: 'tl' }, '📄 Tahvil alım-satımı (bilanço)'), seg('qe', [[-2, 'Güçlü satış'], [-1, 'Satış'], [0, 'Yok'], [1, 'Alım'], [2, 'Güçlü alım']]), h('p', { class: 'small muted' }, QE_FX(draft.qe))),
+        h('div', { class: 'tool' }, h('div', { class: 'tl' }, '🧮 Kredi büyüme sınırı'), seg('credit', [[-1, 'Gevşek'], [0, 'Normal'], [1, 'Sıkı']]), h('p', { class: 'small muted' }, CREDIT_FX[draft.credit])),
+        rec ? h('p', { class: 'small', style: { margin: '4px 0 0' } }, '★ = danışmanın önerisi') : null);
+    }
 
     // Kur müdahalesi
     const dirSeg = h('div', { class: 'seg' }), lvlSeg = h('div', { class: 'seg' }), fxNote = h('div', { class: 'small muted', style: { marginTop: '6px' } });
@@ -428,20 +512,24 @@
         const types = [['yok', 'Devam'], ['baslat', 'Yeni proje'], ['hizlandir', 'Hızlandır'], ['ertele', 'Ertele'], ['iptal', 'İptal']];
         const seg = h('div', { class: 'seg', style: { gridTemplateColumns: 'repeat(5, 1fr)' } });
         for (const [k, l] of types) {
-          const dis = (k === 'baslat' && d.active.length >= 2) || (['hizlandir', 'ertele', 'iptal'].includes(k) && !d.active.length);
+          const busyIds = id => d.active.some(a => a.id === id) || d.completed.some(a => a.id === id) || (d.imports || []).some(a => a.id === id);
+          const dis = (k === 'baslat' && me.catalog.every(p => busyIds(p.id))) || (['hizlandir', 'ertele', 'iptal'].includes(k) && !d.active.length);
           seg.appendChild(h('button', { class: act.type === k ? 'sel' : '', disabled: dis ? true : null, onclick: () => {
-            draft.def = { type: k, project: k === 'baslat' ? null : (['hizlandir', 'ertele', 'iptal'].includes(k) ? d.active[0].id : null) }; saveDraft(); renderDef();
+            draft.def = k === 'baslat' ? { type: 'baslat', projects: [], project: null } : { type: k, project: ['hizlandir', 'ertele', 'iptal'].includes(k) ? d.active[0].id : null }; saveDraft(); renderDef();
           } }, l));
         }
         box.appendChild(seg);
         if (act.type === 'baslat') {
           const grid = h('div', { class: 'pgrid', style: { marginTop: '8px' } });
+          const sel = new Set(act.projects || (act.project ? [act.project] : []));
           for (const p of me.catalog) {
-            const taken = d.active.some(a => a.id === p.id) || d.completed.some(a => a.id === p.id);
-            grid.appendChild(h('button', { class: 'pcard' + (act.project === p.id ? ' sel' : ''), disabled: taken ? true : null, onclick: () => { draft.def = { type: 'baslat', project: p.id }; saveDraft(); renderDef(); } },
+            const taken = d.active.some(a => a.id === p.id) || d.completed.some(a => a.id === p.id) || (d.imports || []).some(a => a.id === p.id);
+            grid.appendChild(h('button', { class: 'pcard' + (sel.has(p.id) ? ' sel' : ''), disabled: taken ? true : null, onclick: () => { if (sel.has(p.id)) sel.delete(p.id); else sel.add(p.id); const arr = [...sel]; draft.def = { type: 'baslat', projects: arr, project: arr[0] || null }; saveDraft(); renderDef(); } },
+              sel.has(p.id) ? h('span', { class: 'pchk' }, '✓') : null,
               h('span', { class: 'pn' }, p.icon + ' ' + p.product), h('div', { class: 'muted' }, p.maker),
               h('div', null, p.duration + ' tur · ' + fmt(p.costRound, 1) + ' mlr $/tur'), h('div', { class: 'muted' }, 'Yerlilik %' + Math.round(p.local * 100) + (p.exportP < 0.1 ? ' · ihracat yok' : '') + ' · ' + p.desc)));
           }
+          box.appendChild(h('p', { class: 'small', style: { margin: '0 0 6px' } }, 'Birden çok proje seçebilirsin. ' + (sel.size ? 'Seçilen: ' + sel.size + ' proje · bu tur ek harcama ≈ ' + fmt([...sel].reduce((t, id) => t + (cat[id] ? cat[id].costRound : 0), 0), 1) + ' mlr $' : 'Henüz seçim yok.')));
           box.appendChild(grid);
         } else if (['hizlandir', 'ertele', 'iptal'].includes(act.type) && d.active.length > 1) {
           const seg2 = h('div', { class: 'seg', style: { gridTemplateColumns: '1fr 1fr', marginTop: '8px' } });
@@ -529,21 +617,42 @@
     const upd = () => { cnt.textContent = ta.value.length + '/280'; };
     ta.addEventListener('input', () => { draft.gerekce = ta.value; saveDraft(); upd(); });
     wireTextarea(ta); upd();
+    // Gerekçe taslağı: kararından otomatik başlangıç metni (yalnızca tek canlı oyuncunun olduğu oyunlarda; benzer metin bulgusunu önlemek için)
+    function makeGerekce() {
+      const c = me.country, dI = draft.i - st.i, gap = st.pi - c.target, out = [];
+      out.push('Enflasyon %' + fmt(st.pi, 1) + (gap > 0.5 ? ', hedefin ' + fmt(gap, 1) + ' puan üzerinde' : gap < -0.5 ? ', hedefin ' + fmt(-gap, 1) + ' puan altında' : ', hedefe yakın') + '; ' +
+        (Math.abs(dI) < 0.01 ? 'faizi %' + fmt(draft.i, 2) + ' seviyesinde sabit tuttum.' : 'faizi %' + fmt(st.i, 2) + ' seviyesinden %' + fmt(draft.i, 2) + ' seviyesine ' + (dI > 0 ? 'yükselttim.' : 'indirdim.')));
+      const tight = [], loose = [];
+      if (draft.guide > 0) tight.push('sıkı yönlendirme'); else if (draft.guide < 0) loose.push('gevşek yönlendirme');
+      if (draft.qe < 0) tight.push('tahvil satışı'); else if (draft.qe > 0) loose.push('tahvil alımı');
+      if (draft.credit > 0) tight.push('kredi sınırı'); else if (draft.credit < 0) loose.push('kredi gevşemesi');
+      const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' ve ' + a[a.length - 1] : a[0];
+      if (tight.length) out.push(list(tight).replace(/^./, x => x.toLocaleUpperCase('tr-TR')) + ' ile beklentileri çapalıyorum.');
+      if (loose.length) out.push(list(loose).replace(/^./, x => x.toLocaleUpperCase('tr-TR')) + ' ile büyümeyi destekliyorum.');
+      if (draft.fxDir === 'sat') out.push('Kuru desteklemek için döviz satıyorum.'); else if (draft.fxDir === 'al') out.push('Rezerv için döviz alıyorum.');
+      const pj = draft.def && draft.def.type === 'baslat' ? (draft.def.projects || []).map(id => (me.catalog.find(x => x.id === id) || {}).product).filter(Boolean) : [];
+      if (pj.length) out.push((pj.length > 2 ? pj.length + ' savunma projesi' : pj.join(' ve ')) + ' başlatıyorum.');
+      // 280 karakteri aşmadan yalnızca tam cümleler eklenir
+      let t = '';
+      for (const x of out) { const n = t ? t + ' ' + x : x; if (n.length > 280) break; t = n; }
+      return t;
+    }
+    const draftBtn = soloHuman ? h('button', { class: 'btn small', onclick: () => { const t2 = makeGerekce(); ta.value = t2; draft.gerekce = t2; T.typed = (T.typed || 0) + t2.length; saveDraft(); upd(); } }, '📝 Gerekçe taslağı') : null;
 
     const sentBox = h('div', { class: 'sent hidden' });
     const err = h('div', { class: 'err' });
     const saveBtn = h('button', { class: 'btn block', onclick: () => send(false) }, 'Kaydet (değiştirilebilir)');
-    const lockBtn = h('button', { class: 'btn primary block big lockbtn', onclick: () => { if (confirm('Kararın kilitlenecek ve artık değiştiremeyeceksin. Emin misin?')) send(true); } }, '🔒 Kararı kilitle ve onayla');
+    const lockBtn = h('button', { class: 'btn primary block big lockbtn', 'data-tour': 'kilitle', onclick: () => { if (confirm('Kararın kilitlenecek ve artık değiştiremeyeceksin. Emin misin?')) send(true); } }, '🔒 Kararı kilitle ve onayla');
     const form = h('div');
     async function send(lock) {
       err.textContent = '';
       if (!draft.priority) { err.textContent = 'Önce önceliğini seç.'; return; }
-      if (draft.def && draft.def.type === 'baslat' && !draft.def.project) { err.textContent = 'Başlatacağın projeyi seç ya da "Devam"ı işaretle.'; return; }
+      if (draft.def && draft.def.type === 'baslat' && !(draft.def.projects || []).length && !draft.def.project) { err.textContent = 'Başlatacağın projeleri seç ya da "Devam"ı işaretle.'; return; }
       if (draft.deal && !draft.deal.to) { err.textContent = 'Satış teklifi için bir ülke seç ya da "Teklif yok"u işaretle.'; return; }
       saveBtn.disabled = lockBtn.disabled = true;
       if (T.submitAt == null) T.submitAt = Math.round(rel() * 10) / 10;
       try {
-        const r = await post('/api/decision', { token, round: n, i: draft.i, rr: draft.rr, fxDir: draft.fxDir, fxLevel: draft.fxLevel, priority: draft.priority, gerekce: draft.gerekce, def: draft.def, offer: draft.offer, dilemma: draft.dilemma, deal: draft.deal, dealReplies: draft.dealReplies, lock, telemetry: telPayload() });
+        const r = await post('/api/decision', { token, round: n, i: draft.i, rr: draft.rr, fxDir: draft.fxDir, fxLevel: draft.fxLevel, guide: draft.guide, qe: draft.qe, credit: draft.credit, priority: draft.priority, gerekce: draft.gerekce, def: draft.def, offer: draft.offer, dilemma: draft.dilemma, deal: draft.deal, dealReplies: draft.dealReplies, lock, telemetry: telPayload() });
         if (!r.ok) { err.textContent = r.error || 'Gönderilemedi.'; saveBtn.disabled = lockBtn.disabled = false; return; }
         persistTel();
         if (lock) { applyLocked(); SES.vibrate(80); }
@@ -558,15 +667,20 @@
     if (me.decision && !locked) { sentBox.textContent = '✓ Kaydedildi. Hazır olunca kilitle.'; sentBox.classList.remove('hidden'); }
 
     const others = h('div', { class: 'charts two' }, chartBox(defs.pi), chartBox(defs.g), chartBox(defs.u), chartBox(defs.fx), chartBox(defs.res));
+    if (defCard) defCard.setAttribute('data-tour', 'savunma');
+    const toolsOpen = draft.guide || draft.qe || draft.credit || Math.abs(draft.rr - st.rr) > 0.01;
     form.append(
-      h('div', { class: 'card' }, h('h3', null, '📊 Ülkenin şu anki durumu'), kpis(st)),
+      h('div', { class: 'card', 'data-tour': 'durum' }, h('h3', null, '📊 Ülkenin şu anki durumu'), kpis(st)),
+      coachOn ? h('div', { class: 'card coach', 'data-tour': 'danisman' }, h('h3', null, '🧭 Danışman'), coachBox) : '',
       dlCard || '', dealsInCard || '', offerCard || '',
-      h('div', { class: 'card' }, h('h3', null, '1 · Önceliğin'), prioWrap),
-      h('div', { class: 'card' }, h('h3', null, '2 · Politika faizi'), rateStep, h('div', { style: { height: '8px' } }), rateChart),
-      h('div', { class: 'card' }, h('h3', null, '3 · Zorunlu karşılık oranı'), rrStep, h('p', { class: 'small muted', style: { margin: '6px 0 0' } }, 'Artırmak krediyi ve talebi yavaşlatır.')),
-      h('div', { class: 'card' }, h('h3', null, '4 · Kur müdahalesi'), dirSeg, h('div', { style: { height: '6px' } }), lvlSeg, fxNote),
+      h('div', { class: 'card', 'data-tour': 'oncelik' }, h('h3', null, '1 · Önceliğin'), prioWrap),
+      h('div', { class: 'card', 'data-tour': 'faiz' }, h('h3', null, '2 · Politika faizi'), rateStep, coachOn ? rateHint : '', rateFx, h('div', { style: { height: '8px' } }), rateChart),
+      h('div', { class: 'card', 'data-tour': 'kur' }, h('h3', null, '3 · Kur müdahalesi'), dirSeg, h('div', { style: { height: '6px' } }), lvlSeg, fxNote),
+      h('details', { class: 'card toolcard', 'data-tour': 'ekaraclar', open: toolsOpen ? true : null }, h('summary', null, h('h3', { style: { display: 'inline' } }, '4 · Ek araçlar'), h('span', { class: 'small muted' }, ' · zorunlu karşılık, yönlendirme, tahvil, kredi sınırı (isteğe bağlı)')), toolsBox),
       defCard || '', dealOutCard || '',
-      h('div', { class: 'card' }, h('div', { class: 'spread' }, h('h3', null, (defCard ? '6' : '5') + ' · Gerekçe'), cnt), ta, h('p', { class: 'small muted', style: { margin: '6px 0 0' } }, '🔎 Denetçi okuyacak. Kendi cümlelerinle yaz; oyundan çıkma ve yapıştırma kayda geçer.')));
+      coachOn ? h('div', { class: 'card pvcard', 'data-tour': 'tahmin' }, h('h3', null, '🔮 Bu kararla tahmini sonuç (gelecek çeyrek)'), pvBox) : '',
+      h('div', { class: 'card', 'data-tour': 'gerekce' }, h('div', { class: 'spread' }, h('h3', null, (defCard ? '6' : '5') + ' · Gerekçe'), h('div', { class: 'row' }, draftBtn, cnt)), ta, h('p', { class: 'small muted', style: { margin: '6px 0 0' } }, '🔎 Denetçi okuyacak. Kendi cümlelerinle yaz; oyundan çıkma ve yapıştırma kayda geçer.')));
+    renderTools();
     const qCard = questionsCard();
     clear(app).append(h('div', { id: 'evbanner' }, banner), qCard || '', form, actions,
       h('div', { class: 'card' }, h('details', null, h('summary', null, '📈 Diğer grafikler'), h('div', { style: { height: '8px' } }), others)));
@@ -578,6 +692,11 @@
     for (const d of Object.values(defs)) FO.markSeen(d.key, d.points.length);
     others.closest('details').addEventListener('toggle', () => requestAnimationFrame(() => otherJobs.forEach(f => f())));
     if (locked) applyLocked();
+    if (coachOn && !locked) {
+      runPreview();
+      // İlk karar ekranında adım adım tanıtım turu (bir kez)
+      if (!store.get('fo_tour_v2')) setTimeout(() => { if (decEls && decEls.n === n) REHBER.tour(() => store.set('fo_tour_v2', '1')); }, 700);
+    }
   }
   function updateDecision() {
     if (!decEls) return;
@@ -672,6 +791,14 @@
     const parts = [];
     if (R) {
       parts.push(billCard(R));
+      if (R.coach) {
+        const cc = R.coach, f2 = v => '%' + fmt(v, 2), inR = cc.i >= cc.lo - 1e-9 && cc.i <= cc.hi + 1e-9;
+        parts.push(h('div', { class: 'card coach' }, h('h3', null, '🧭 Danışman değerlendirmesi'),
+          h('p', { style: { margin: 0 } }, inR ? `👍 Faizin (${f2(cc.i)}) önerilen aralıktaydı (${f2(cc.lo)}–${f2(cc.hi)}). Kural bazlı ölçüt ${f2(cc.iT)} idi.`
+            : cc.best != null && Math.abs(cc.i - cc.best) <= 0.26 ? `👍 Faizini (${f2(cc.i)}) önerilen kademeli adımla ayarladın. Uygun aralık ${f2(cc.lo)}–${f2(cc.hi)}; sonraki turlarda o yöne devam et.`
+            : cc.i < cc.lo ? `Faizin (${f2(cc.i)}) önerilen aralığın (${f2(cc.lo)}–${f2(cc.hi)}) altındaydı: ölçüte göre daha gevşek bir politika izledin. Enflasyon beklenenden yavaş düşebilir; gelecek turda faizi artırmayı düşün.`
+              : `Faizin (${f2(cc.i)}) önerilen aralığın (${f2(cc.lo)}–${f2(cc.hi)}) üstündeydi: daha sıkı bir politika izledin. Enflasyon hızlı düşer ama büyüme ve istihdam zarar görebilir.`)));
+      }
       const big = h('div', { class: 'score-big' }, '0');
       parts.push(h('div', { class: 'card' }, h('div', { class: 'spread' }, h('div', null, h('div', { class: 'small muted' }, 'Tur puanın'), big),
         h('div', { style: { textAlign: 'right' } }, h('div', { class: 'small muted' }, 'Toplam'), h('div', { style: { fontSize: '1.6rem', fontWeight: 800 } }, me.total), h('div', { class: 'small muted' }, 'Sıra: ' + me.rank + '/' + D.leaderboard.length))),

@@ -334,3 +334,38 @@ details.irrbox > summary { cursor: pointer; font-weight: 800; }
 .vpick select { max-width: 100%; padding: 6px 8px; border-radius: 8px; background: #0f1b38; color: #fff; border: 1px solid #2a3a66; }
 
 .sndbtn.attn { background: #f5b83d; color: #1a1300; border-color: #f5b83d; animation: blink 1s steps(2) 4; }
+
+/* ---- v4: danışman, tahmini sonuç, ek araçlar, eğitim ---- */
+.row.wrap { flex-wrap: wrap; }
+.coachbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .coachbtns .btn { margin: 0; width: 100%; } .coachbtns .btn.primary { grid-column: 1 / -1; }
+.card.coach { border: 1px solid #3a5bd9; background: linear-gradient(160deg, #15224a, #111a36); }
+ul.tips { margin: 0 0 10px; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+ul.tips li { padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: .9rem; line-height: 1.35; border-left: 3px solid #5b7cff; }
+ul.tips li.tip-faiz { border-left-color: #2ecc71; background: rgba(46,204,113,.08); font-weight: 600; }
+ul.tips li.tip-kur { border-left-color: #f5b83d; } ul.tips li.tip-savunma { border-left-color: #b48cff; } ul.tips li.tip-denetim { border-left-color: #ff7a8a; } ul.tips li.tip-olay { border-left-color: #7ff0ff; } ul.tips li.tip-oncelik { border-left-color: #f5b83d; background: rgba(245,184,61,.08); font-weight: 600; }
+.stepper .val.inrange .n { color: #2ecc71; } .stepper .val.outrange .n { color: #f5b83d; }
+.toolcard > summary { cursor: pointer; list-style: none; } .toolcard > summary::-webkit-details-marker { display: none; }
+.toolcard > summary::before { content: '▸ '; color: #9fb0d8; } .toolcard[open] > summary::before { content: '▾ '; }
+.tool { margin-top: 12px; } .tool .tl { font-weight: 800; margin-bottom: 6px; } .tool p { margin: 6px 0 0; }
+.seg .star { color: #ffd36b; }
+.pcard { position: relative; } .pcard .pchk { position: absolute; top: 6px; right: 8px; background: #2ecc71; color: #062; font-weight: 900; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; }
+.pvcard { border: 1px solid #2b4a7a; }
+table.pvt { width: 100%; border-collapse: collapse; font-size: .92rem; } table.pvt td { padding: 5px 4px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: top; }
+table.pvt td:nth-child(2), table.pvt td:nth-child(4) { text-align: right; white-space: nowrap; }
+.good { color: #5ee08e; } .bad { color: #ff9b6b; }
+.pvscore { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); } .pvscore.good { color: #c9f7da; border-left: 3px solid #2ecc71; } .pvscore.bad { color: #ffe0cf; border-left: 3px solid #ff9b6b; }
+.pvflags { margin-top: 8px; display: grid; gap: 6px; font-size: .88rem; } .pvflags > div { background: rgba(255,155,107,.1); border-left: 3px solid #ff9b6b; padding: 6px 8px; border-radius: 8px; }
+/* eğitim slaytları */
+.modal-box.tut { width: min(720px, 100%); }
+.tut h2 { margin: 6px 0 10px; } .tut .tbody { font-size: .98rem; line-height: 1.45; } .tut .tbody p { margin: 6px 0; }
+.tdots { display: flex; gap: 6px; justify-content: center; } .tdots i { width: 8px; height: 8px; border-radius: 50%; background: #2a3a66; } .tdots i.on { background: #6f8cff; width: 22px; border-radius: 6px; }
+.tflow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; padding: 8px; background: rgba(127,240,255,.05); border-left: 3px solid #7ff0ff; border-radius: 8px; } .tstep { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .tbox { background: #1b2a55; border: 1px solid #34488a; border-radius: 10px; padding: 5px 10px; font-size: .9rem; } .tarr { color: #7ff0ff; font-weight: 900; }
+.tgoals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; } .tgoals > div { background: #15224a; border-radius: 12px; padding: 10px; display: grid; gap: 2px; font-size: 1.4rem; } .tgoals b { font-size: .95rem; } .tgoals span { font-size: .82rem; color: #b8c3de; }
+.tscore { display: grid; gap: 8px; } .tscore > div { background: #15224a; border-radius: 12px; padding: 8px 10px; display: grid; } .tscore span { font-size: .86rem; color: #b8c3de; }
+.ttable { width: 100%; border-collapse: collapse; font-size: .86rem; } .ttable td { padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.07); vertical-align: top; } .ttable td:first-child { white-space: nowrap; }
+.tnote { background: rgba(255,211,107,.1); border-left: 3px solid #ffd36b; padding: 8px 10px; border-radius: 8px; }
+@media (max-width: 520px) { .tgoals { grid-template-columns: 1fr; } .ttable td:last-child { display: none; } }
+/* tanıtım turu */
+.spot { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.spot-hole { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(3,8,22,.72); outline: 3px solid #ffd36b; transition: all .25s ease; }
+.spot-tip { position: fixed; pointer-events: auto; z-index: 61; box-shadow: 0 18px 50px rgba(0,0,0,.6); border: 1px solid #ffd36b; }

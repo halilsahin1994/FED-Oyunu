@@ -1,4 +1,4 @@
-FED OYUNU - Savunma Sanayii ve Para Politikası, Yapay Zekâ Denetimli (v3.4)
+FED OYUNU - Savunma Sanayii ve Para Politikası, Yapay Zekâ Denetimli (v4.0)
 ==========================================================================
 
 Dünya haritası üzerinde oynanan, Kahoot benzeri bir merkez bankası ve savunma
@@ -22,6 +22,8 @@ oyuncular oynar.
 BİLGİSAYARIN KAPALIYKEN DE OYNANSIN MI? Oyunu ücretsiz bir bulut sunucusuna
 koyabilirsin: kalıcı bir link olur (ör. https://fed-oyunu-xxxx.onrender.com),
 herkes istediği zaman kendi telefonundan ya da bilgisayarından girer.
+Bulutta her "Yeni oyun başlat" ayrı bir oyun açar: aynı anda birden çok kişi
+kendi tek kişilik oyununu oynayabilir, birbirini engellemez (v4).
 Adım adım anlatım: BULUT-KURULUM.txt (kaynak kod paketinde).
 
 
@@ -87,12 +89,46 @@ OYUN NASIL İŞLER
   Çin, Hindistan, Brezilya, Kanada, Güney Kore, Meksika, Güney Afrika.
   (Gerçekte Almanya, Fransa ve İtalya'nın faizini Avrupa Merkez Bankası ortak
   belirler; oyunda her biri kendi faizini belirler.)
-- Her tur bir çeyrek: öncelik, politika faizi, zorunlu karşılık, kur
-  müdahalesi, savunma hamlesi, isteğe bağlı satış teklifi ve kısa gerekçe.
+- Her tur bir çeyrek: öncelik, politika faizi, kur müdahalesi, ek araçlar
+  (isteğe bağlı), savunma hamlesi, isteğe bağlı satış teklifi ve kısa gerekçe.
+- Ek araçlar (v4): zorunlu karşılık, ileriye dönük yönlendirme (Gevşek / Nötr /
+  Sıkı), tahvil alım-satımı (güçlü satıştan güçlü alıma 5 kademe) ve kredi
+  büyüme sınırı (Gevşek / Normal / Sıkı). Her seçeneğin altında neyi
+  tetiklediği yazar. "Sıkı" söyleyip faiz indirmek güveni düşürür ve denetçi
+  "söylem ile karar çelişiyor" bulgusu verir; yüksek enflasyonda tahvil alımı
+  ve kredi gevşemesi de bulgu doğurur.
 - Tur puanı = makro istikrar (%30) + aynı koşullarda Taylor kuralını uygulayan
-  merkez bankasına göre başarı (%40) + denetim/yönetişim (%30).
+  merkez bankasına göre başarı (%40) + denetim/yönetişim (%30). Zor başlangıçlı
+  ülkelerde (ör. Türkiye, %32 enflasyonla başlar) makro istikrar daha hoşgörülü
+  ölçülür; doğru politikayı izleyen oyuncu baştan geride kalmaz.
+
+DANIŞMAN VE EĞİTİM (v4)
+- Karar ekranında "🧭 Danışman" kartı ülkenin durumunu özetler ve bu tur için
+  önerilen faizi, uygun faiz aralığını ve ek araç ayarını söyler. Öneri, modelde
+  bu ve sonraki iki çeyreğin beklenen kaybını en aza indiren, denetçi uyarısı
+  doğurmayan ve faizi bir turda çok oynatmayan (kademeli) seçimdir.
+  "✨ Önerilen ayarları uygula" tek dokunuşla faizi, araçları ve uygun
+  önceliği ayarlar. Gerekirse öncelik değişikliği de önerir (ör. faiz
+  artırırken "Büyümeyi destekle" demek tutarsızdır).
+- Faiz değiştikçe değer yeşil (önerilen aralıkta) ya da sarı olur ve altında
+  "faiz artışı neyi tetikler?" açıklaması çıkar.
+- "🔮 Bu kararla tahmini sonuç" kartı enflasyon, büyüme, işsizlik, kur ve
+  rezervin gelecek çeyrekte nereye gideceğini, tahmini tur puanını ve
+  denetçinin olası uyarılarını karar kilitlenmeden önce gösterir.
+- Tur sonunda "🧭 Danışman değerlendirmesi" faizinin önerilen aralıkta olup
+  olmadığını söyler.
+- "🎓 Nasıl oynanır?" 7 sayfalık kısa eğitimdir (açılış ekranında ve oyun
+  içinde). "🧭 Ekranı tanıt" karar ekranındaki her bölümü sırayla vurgular;
+  ilk turda kendiliğinden açılır.
+- "📝 Gerekçe taslağı" (tek kişilik oyunda) kararına uygun bir gerekçe yazar;
+  istersen düzenlersin.
+- Yarışmalı oyunlarda danışmanı Yönetici > Ayarlar > "Danışman ve eğitim"
+  bölümünden kapatabilirsin.
 
 SAVUNMA SANAYİİ
+- Proje sınırı yok: "Yeni proje" dediğinde istediğin kadar ürünü aynı anda
+  seçip başlatabilirsin (her biri bütçe, enflasyon ve ithal parça yükü getirir;
+  seçtiklerinin bu turki toplam maliyeti ekranda yazar).
 - 8 kategori: silahlı İHA, taarruz helikopteri, hava savunma, muharip uçak,
   fırkateyn, siber savunma, füze, dron savar. Her ülke kendi gerçek ürününü
   geliştirir. Türkiye: ANKA-3, T129 ATAK, SİPER, KAAN, İstif sınıfı fırkateyn,

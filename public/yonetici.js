@@ -72,6 +72,7 @@
           h('div', null, h('div', { class: 'muted small' }, 'Oyun PIN\'i'), h('div', { class: 'pinmid' }, D.pin),
             h('div', { class: 'small', style: { margin: '6px 0' } }, '☁️ Oyun bulutta çalışıyor: link kalıcıdır, bilgisayarın kapalı olsa bile herkes telefonundan ya da bilgisayarından katılabilir.'),
             ju ? copyRow(ju) : h('p', { class: 'err' }, 'Sunucunun genel adresi bulunamadı (PUBLIC_URL ortam değişkenini tanımla).'))),
+        D.multi ? roomsBox() : null,
         h('p', { class: 'small muted', style: { margin: '8px 0 0' } }, 'Ücretsiz bulut planında sunucu 15 dakika kimse girmezse uykuya geçer; ilk girişte yaklaşık 1 dakikada uyanır. Uyandığında önceki oyun silinir: raporu oyun biter bitmez indir. Yapay zekâ: ' + (D.aiActive ? '✅ açık' : 'kapalı (anahtar girilmedi)') + '.'));
     }
     const ju = joinUrl();
@@ -106,7 +107,7 @@
     const pcTotal = h('input', { type: 'number', min: 2, max: D.countries.length, value: 10, style: { width: '80px' } });
     const pcDiff = h('select', { style: { width: 'auto' } }, [['kolay', 'Kolay'], ['orta', 'Orta'], ['zor', 'Zor']].map(([v, l]) => h('option', { value: v, selected: v === 'orta' ? true : null }, l)));
     const startSolo = async ev => {
-      if (D.players.some(p => !p.bot) && !confirm('Mevcut oyun silinip tek kişilik oyun açılsın mı?')) return;
+      if (!D.multi && D.players.some(p => !p.bot) && !confirm('Mevcut oyun silinip tek kişilik oyun açılsın mı?')) return;
       ev.currentTarget.disabled = true;
       const r = await act('pc-solo', { name: nm.value, country: cs.value, botTotal: Number(pcTotal.value), botDifficulty: pcDiff.value });
       if (r && r.ok) location.href = '/?t=' + encodeURIComponent(r.token); else ev.currentTarget.disabled = false;
@@ -120,6 +121,33 @@
         h('div', { class: 'wopt' }, h('div', { class: 'wic' }, '👥'), h('h3', null, 'Arkadaşlarla oynayacağız'),
           h('p', { class: 'small muted' }, 'Herkes kendi telefonundan karekodu okutup katılır. Sinevizyonda dünya haritası ve tur yayını gösterilir. İstersen boş ülkeleri botlar oynar.'),
           h('button', { class: 'btn big block', style: { marginTop: '10px' }, onclick: () => { friendsChosen = true; try { sessionStorage.setItem('fo_mode', 'cok'); } catch (_) { /* yok */ } key = ''; render(); } }, '👥 Çok oyunculu lobiyi aç'))));
+  }
+  // Bulutta açık oyun odaları: her "Yeni oyun başlat" ayrı bir oda açar; ana oda bu paneldeki oyundur
+  let roomsEl = null, roomsTimer = null, roomsData = null, roomsAt = 0;
+  function roomsBox() {
+    roomsEl = h('div', { class: 'rooms' }, h('div', { class: 'small muted' }, 'Açık oyunlar yükleniyor…'));
+    if (roomsData && Date.now() - roomsAt < 10000) drawRooms(roomsData); else loadRooms();
+    clearInterval(roomsTimer); roomsTimer = setInterval(() => { if (roomsEl && document.body.contains(roomsEl)) loadRooms(); else clearInterval(roomsTimer); }, 15000);
+    return h('div', { style: { marginTop: '10px' } }, h('h4', { style: { margin: '6px 0' } }, '🗂 Aynı anda açık oyunlar'), roomsEl);
+  }
+  async function loadRooms() {
+    let r = null;
+    try { r = await fetch('/api/rooms?key=' + encodeURIComponent(KEY), { cache: 'no-store' }).then(x => x.json()); } catch (_) { /* yok */ }
+    if (!r || !r.ok) return;
+    roomsData = r; roomsAt = Date.now();
+    drawRooms(r);
+  }
+  function drawRooms(r) {
+    if (!roomsEl) return;
+    const ph = { lobby: 'Lobi', decision: 'Karar', countdown: 'Geri sayım', processing: 'İşleniyor', results: 'Sonuçlar', finished: 'Bitti' };
+    const rows = r.rooms.filter(x => !x.main);
+    clear(roomsEl).appendChild(h('div', null,
+      h('p', { class: 'small muted', style: { margin: '0 0 6px' } }, 'Arkadaşların ana sayfadan "Yeni oyun başlat" dediğinde her biri kendi ayrı oyununu açar; birbirini engellemez. En fazla ' + (r.max - 1) + ' ayrı oyun aynı anda açık kalabilir; boşta kalan oyunlar kendiliğinden kapanır.'),
+      rows.length ? h('table', { class: 't' }, h('thead', null, h('tr', null, ['PIN', 'Durum', 'Oyuncular', 'Son işlem', ''].map(t => h('th', null, t)))),
+        h('tbody', null, rows.map(x => h('tr', null, h('td', null, x.pin || '—'), h('td', null, (ph[x.phase] || x.phase || '—') + (x.round ? ' · Tur ' + x.round + '/' + x.totalRounds : '')),
+          h('td', null, (x.players || []).join(', ') || '—'), h('td', null, x.idleSec < 60 ? 'şimdi' : Math.round(x.idleSec / 60) + ' dk önce'),
+          h('td', null, h('button', { class: 'btn small', onclick: async () => { if (!confirm('Bu oyun kapatılsın mı? İçindeki oyuncular oyundan çıkar.')) return; await fetch('/api/rooms/close?key=' + encodeURIComponent(KEY), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: x.id }) }); roomsAt = 0; loadRooms(); } }, 'Kapat')))))) :
+        h('div', { class: 'small muted' }, 'Şu an ayrı bir tek kişilik oyun yok.')));
   }
   function playersTable() {
     const tb = h('tbody');
@@ -203,7 +231,7 @@
         })))));
   }
   function renderKontrol() {
-    if (D.phase === 'lobby' && !friendsChosen && !D.players.some(p => !p.bot)) { main.append(welcomeCard()); return; }
+    if (D.phase === 'lobby' && !friendsChosen && !D.players.some(p => !p.bot)) { main.append(welcomeCard()); if (D.multi) main.append(h('div', { class: 'card' }, roomsBox())); return; }
     if (D.phase === 'lobby') main.append(h('div', { class: 'cols' }, h('div', null, joinCard(), playersTable()), h('div', null, controlCard(), modeCard(), h('button', { class: 'btn ghost', onclick: () => { friendsChosen = false; try { sessionStorage.removeItem('fo_mode'); } catch (_) { /* yok */ } key = ''; render(); } }, '👤 Tek başıma oynamak istiyorum'), phoneHostCard())));
     else main.append(h('div', { class: 'cols' }, h('div', null, controlCard(), D.phase === 'results' || D.phase === 'finished' ? roundTable() : null, playersTable()), h('div', null, joinCard(), phoneHostCard())));
   }
@@ -326,6 +354,7 @@
       h('div', { class: 'card' }, h('h3', null, '⏩ Otomatik akış ve sunum'), h('div', { class: 'set-grid' }, num('Geri sayım (saniye)', 'countdownSeconds', 3, 15, 1), num('Sonuç ekranı süresi (saniye)', 'resultsSeconds', 15, 300, 5, 'Spiker anlatımı için 40-60 sn önerilir.')),
         chk('Otomatik tur geçişi', 'autoFlow', 'Sonuç ekranı süresi dolunca sonraki tur kendiliğinden başlar. İstediğin an duraklatabilirsin.'),
         chk('Spiker seslendirmesi (sinevizyon)', 'narration'), chk('Ses efektleri (sinevizyon)', 'sfx'), chk('Arka plan müziği (sinevizyon)', 'music')),
+      h('div', { class: 'card' }, h('h3', null, '🧭 Danışman ve eğitim'), chk('Danışman ipuçları ve tahmini sonuç', 'coach', 'Oyuncular karar ekranında önerilen faiz aralığını, her aracın neyi tetiklediğini, kararlarının tahmini sonucunu ve denetçinin olası uyarılarını görür. Yarışmalı oyunlarda kapatabilirsin.')),
       h('div', { class: 'card' }, h('h3', null, '🛡️ Savunma sanayii modülü'), chk('Savunma projeleri, ihracat teklifleri ve tedarik zinciri', 'defense'), chk('Ülkeler arası anlaşmalar', 'deals', 'Envanterinde ürün olan ülke başka bir oyuncuya satış teklif edebilir; alıcı gelecek tur kabul ya da reddeder.'), chk('Gizli teklif (ikilem) kartları', 'dilemmas', 'Rüşvet, yerlilik beyanı, rekabetsiz alım, test tahrifatı ve şüpheli alıcı senaryoları. Kabul edilenleri denetçi risk bazlı örneklemle (YZ açıkken daha yüksek olasılıkla) yakalar.')),
       h('div', { class: 'card' }, h('h3', null, '🤖 Yapay zekâ (denetçi, otomatik senaryo, spiker)'),
         h('p', { class: 'small muted', style: { marginTop: 0 } }, 'Anthropic API anahtarı (console.anthropic.com) ile çalışır; kullanım başına ücretlendirilir. Anahtar yalnızca bu bilgisayarda tutulur. Anahtar yoksa oyun kural tabanlı denetim, kart destesi ve şablon anlatımla sürer.'),

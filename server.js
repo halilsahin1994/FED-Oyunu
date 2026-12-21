@@ -23,9 +23,22 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'fed-oyunu-ayarlar.json');
 const CLOUD = process.env.RENDER === 'true' || process.env.FED_CLOUD === '1';
 const FIXED_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '') || null;
 let PORT = Number(process.env.PORT) || (CLOUD ? 10000 : 3000);
-const VERSION = '3.4';
+const VERSION = '4.0';
+// Bulutta her oyun ayrı bir odada (iş parçacığında) çalışır; ana süreç yalnızca yönlendirir (lib/odalar.js)
+const WT = require('worker_threads');
+const ROOM = WT.isMainThread ? null : ((WT.workerData && WT.workerData.room) || null);
+if (CLOUD && WT.isMainThread && process.env.FED_ROOMS !== '0') {
+  const { STATIC: ST0 } = require('./lib/statik');
+  require('./lib/odalar').master({ file: __filename, appDir: __dirname, port: PORT, version: VERSION, publicUrl: FIXED_URL,
+    hostKey: process.env.FED_HOST_KEY ? String(process.env.FED_HOST_KEY).trim() : crypto.randomBytes(5).toString('hex'), STATIC: ST0 });
+  return;
+}
+const IS_MAIN_ROOM = !ROOM || ROOM === 'm';
+let statTimer = null;
 
 const rid = (n = 16) => crypto.randomBytes(n).toString('hex');
+// Oyuncu jetonu ve ekran anahtarı oda ön ekini taşır (bulutta yönlendirme için)
+const newToken = () => (ROOM ? ROOM + '_' : '') + rid(16);
 const now = () => Date.now();
 const clamp = M.clamp, r2 = M.r2;
 
@@ -33,6 +46,7 @@ const clamp = M.clamp, r2 = M.r2;
 let local = { apiKey: process.env.ANTHROPIC_API_KEY || '', rememberKey: false };
 try { Object.assign(local, JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'))); } catch (_) { /* yok */ }
 function saveLocal() {
+  if (!IS_MAIN_ROOM) return;
   try {
     const o = { rememberKey: local.rememberKey, apiKey: local.rememberKey ? local.apiKey : '' };
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(o, null, 2));
@@ -42,13 +56,13 @@ function saveLocal() {
 
 // ---------------- Oyun durumu ----------------
 let S = null;
-const runtime = { hostKey: rid(5), displayKey: rid(4), publicUrl: FIXED_URL, lastHostSeen: 0, authFails: {}, tunnel: { status: 'kapalı', message: '' }, lanUrls: [], internet: null };
+const runtime = { hostKey: rid(5), displayKey: (ROOM ? ROOM + '_' : '') + rid(4), publicUrl: FIXED_URL, lastHostSeen: 0, authFails: {}, tunnel: { status: 'kapalı', message: '' }, lanUrls: [], internet: null };
 
 const DEFAULT_SETTINGS = {
   maxPlayers: 10, totalRounds: 10, roundSeconds: 120, autoClose: true, endWhenAllSubmitted: true, aiEnabled: true,
   modelRound: 'claude-haiku-5-5', modelFinal: 'claude-sonnet-5-5', autoPenalty: true,
   autoFlow: true, countdownSeconds: 5, resultsSeconds: 45, eventMode: 'yz', defense: true, dilemmas: true, narration: true, sfx: true,
-  bots: false, botTotal: 10, botDifficulty: 'orta', deals: true, netMode: 'internet', lanPick: 0, music: true, autoBreaking: true,
+  bots: false, botTotal: 10, botDifficulty: 'orta', deals: true, netMode: 'internet', lanPick: 0, music: true, autoBreaking: true, coach: true,
 };
 
 function newGame(prevSettings) {
@@ -70,6 +84,8 @@ function newGame(prevSettings) {
 function bump() { S.version++; scheduleSave(); }
 let saveTimer = null;
 function scheduleSave() {
+  if (ROOM) reportStat();
+  if (!IS_MAIN_ROOM) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try { fs.writeFileSync(SAVE_FILE, JSON.stringify(S)); } catch (e) { console.error('Kayıt yazılamadı:', e.message); }
@@ -96,6 +112,7 @@ function loadGame() {
 function aiActive() { return !!(S.settings.aiEnabled && local.apiKey && runtime.internet !== false); }
 function logEvent(msg) { S.log.push({ t: now(), msg }); if (S.log.length > 200) S.log.shift(); }
 
+const { STATIC, MIME } = require('./lib/statik');
 const country = code => M.COUNTRY_MAP[code];
 const activePlayers = () => Object.values(S.players).filter(p => !p.kicked);
 const humans = () => activePlayers().filter(p => !p.bot);
@@ -143,7 +160,7 @@ function addBot(code) {
   const used = new Set(activePlayers().map(p => p.name));
   const nm = B.NAMES.find(x => !used.has('🤖 ' + x)) || ('Bot' + (activePlayers().length + 1));
   const k = activePlayers().filter(p => p.bot).length;
-  const pl = { id: rid(6), token: rid(16), name: '🤖 ' + nm, country: code, joinedAt: now(), lastSeen: now(), total: 0, bot: { style: B.STYLE_ORDER[k % B.STYLE_ORDER.length], difficulty: S.settings.botDifficulty } };
+  const pl = { id: rid(6), token: newToken(), name: '🤖 ' + nm, country: code, joinedAt: now(), lastSeen: now(), total: 0, bot: { style: B.STYLE_ORDER[k % B.STYLE_ORDER.length], difficulty: S.settings.botDifficulty } };
   S.players[pl.id] = pl; S.countries[code].playerId = pl.id;
   return pl;
 }
@@ -361,7 +378,7 @@ function simulateCore(x) {
     if (p) {
       const d = decs[p.id];
       if (d) {
-        dec[code] = { i: d.i, rr: d.rr, fxi: d.fxDir === 'yok' ? 0 : (d.fxDir === 'al' ? -1 : 1) * (d.fxLevel / 100) * st.res };
+        dec[code] = { i: d.i, rr: d.rr, fxi: d.fxDir === 'yok' ? 0 : (d.fxDir === 'al' ? -1 : 1) * (d.fxLevel / 100) * st.res, guide: d.guide || 0, qe: d.qe || 0, credit: d.credit || 0 };
         info[code] = { submitted: true, priority: d.priority, gerekce: d.gerekce || '', fxDir: d.fxDir, fxLevel: d.fxLevel, player: p, d };
       } else {
         dec[code] = { i: st.i, rr: st.rr, fxi: 0 };
@@ -429,7 +446,7 @@ function simulateCore(x) {
     const Lb = M.loss(c, st, bench.next, { i: iT });
     const contrib = meta.contrib; delete meta.contrib;
     results[code] = { code, auto: !!info[code].auto, prev: compactState(c, st), nextRaw: next, meta, contrib, taylor: iT, L: r2(L), Lb: r2(Lb),
-      dec: { i: dec[code].i, rr: dec[code].rr, fxi: r2(dec[code].fxi), fxDir: info[code].fxDir || 'yok', fxLevel: info[code].fxLevel || 0 } };
+      dec: { i: dec[code].i, rr: dec[code].rr, fxi: r2(dec[code].fxi), fxDir: info[code].fxDir || 'yok', fxLevel: info[code].fxLevel || 0, guide: dec[code].guide || 0, qe: dec[code].qe || 0, credit: dec[code].credit || 0 } };
   }
   return { codes, prevSt, dec, info, defRes, results, supply, dealStatus };
 }
@@ -437,6 +454,12 @@ function simulateCore(x) {
 async function processRound(n) {
   const events = S.events[n] || [];
   const decs = S.decisions[n] || {};
+  // Danışmanın bu turdaki önerisi (sonuç ekranında karşılaştırma için), oyuncu durumları güncellenmeden önce
+  const coachOf = {};
+  if (S.settings.coach !== false) for (const p of humans()) {
+    const d = decs[p.id]; if (!d) continue;
+    try { const x = previewCtx(p, d); const a = advise(x, d); coachOf[p.country] = { best: a.best, free: a.free, lo: a.lo, hi: a.hi, iT: a.iT, tools: a.tools, i: d.i }; } catch (_) { /* yok */ }
+  }
   const aiOn = aiActive();
   const core = simulateCore({ n, stOf: c => S.countries[c].st, defOf: c => S.countries[c].def, deals: S.deals.filter(d => d.round === n && d.status === 'bekliyor'),
     playerOfCode: c => { const p = playerOf(c); return p && !p.kicked ? p : null; }, decs, events, dilemmas: S.dilemmas[n] || {}, aiOn,
@@ -472,7 +495,7 @@ async function processRound(n) {
     R.cap = cs.def.capacity;
     if (dr) {
       const act = (inf.d && inf.d.def) || { type: 'yok' };
-      R.def = { action: { type: act.type, project: act.project || null, label: ACTION_TXT[act.type] || act.type }, logs: dr.logs, spend: dr.spend, exportRevenue: dr.exportRevenue,
+      R.def = { action: { type: act.type, project: act.project || null, projects: act.projects || null, label: (ACTION_TXT[act.type] || act.type) + (act.projects && act.projects.length > 1 ? ' (' + act.projects.length + ' proje)' : '') }, logs: dr.logs, spend: dr.spend, exportRevenue: dr.exportRevenue,
         effD: dr.effD, highlights: dr.highlights, dilemma: dr.dilemmaResult, govAdjust: dr.govAdjust, fraudDetected: dr.fraudDetected,
         state: D.defPublic(c, cs.def) };
     }
@@ -533,12 +556,13 @@ async function processRound(n) {
   // Puanlar ve güvenilirlik
   for (const code of codes) {
     const c = country(code); const R = results[code];
-    const ec = M.econScores(R.L, R.Lb);
+    const ec = M.econScores(R.L, R.Lb, c);
     if (!R.auto) {
       R.findings.sort((a, b) => A.RISK_ORDER[b.risk] - A.RISK_ORDER[a.risk]);
       let gov = A.governanceScore(R.findings, R.comm, S.settings.autoPenalty);
       if (R.def) gov = r2(clamp(gov + R.def.govAdjust, 0, 100));
       R.scores = { stability: ec.stability, benchmark: ec.benchmark, governance: gov, comm: R.comm, total: Math.round(0.3 * ec.stability + 0.4 * ec.benchmark + 0.3 * gov) };
+      if (coachOf[code]) R.coach = coachOf[code];
       R.opinion = (R.ai && R.ai.opinion) || A.opinionFrom(R.findings);
       if (R.def && R.def.fraudDetected) R.opinion = 'Olumsuz';
     }
@@ -626,6 +650,163 @@ function templateNarration(n, events, results, playerCodes, highlights) {
   return parts.join(' ');
 }
 
+// ---------------- Danışman: öneri, etki önizlemesi ve denetçi ön uyarısı ----------------
+// Oyuncunun taslak kararını modelde bir çeyrek ileri sarar (gürültü yok, bu çeyreğin olayları dahil, diğer ülkeler faizini korur).
+// Gizli teklif ve savunma gecikmesi gibi şans unsurları önizlemeye katılmaz; sonuç "tahmini"dir.
+const ZERO_NOISE = { pi: 0, y: 0, dep: 0 };
+function draftDec(st, b) {
+  const i = num(b.i, -1, 100, 0.25); const rr = num(b.rr, 0, 40, 0.5);
+  const fxDir = ['sat', 'al'].includes(b.fxDir) ? b.fxDir : 'yok';
+  const fxLevel = [5, 10, 20].includes(Number(b.fxLevel)) ? Number(b.fxLevel) : 0;
+  return { i: i == null ? st.i : i, rr: rr == null ? st.rr : rr, fxi: fxDir === 'yok' || !fxLevel ? 0 : (fxDir === 'al' ? -1 : 1) * (fxLevel / 100) * st.res,
+    guide: [-1, 0, 1].includes(Number(b.guide)) ? Number(b.guide) : 0, qe: [-2, -1, 0, 1, 2].includes(Number(b.qe)) ? Number(b.qe) : 0, credit: [-1, 0, 1].includes(Number(b.credit)) ? Number(b.credit) : 0, fxDir, fxLevel };
+}
+function previewCtx(p, b) {
+  const n = S.round, code = p.country, c = country(code), cs = S.countries[code], st = cs.st;
+  let rr = 0, pe = 0, y = 0;
+  for (const c2 of M.COUNTRIES) { if (c2.code === code) continue; const s2 = S.countries[c2.code].st; const e2 = M.expectations(c2, s2); rr += c2.w * (s2.i - e2); pe += c2.w * e2; y += c2.w * s2.y; }
+  const w = 1 - c.w;
+  const world = { realRate: rr / w, piE: pe / w, yPrev: y / w };
+  const comb = E.combinedEffect(S.events[n] || [], c, cs.def);
+  let effD = null, defLogs = [];
+  if (S.settings.defense) {
+    const def = JSON.parse(JSON.stringify(cs.def));
+    const act = b.def && typeof b.def === 'object' ? b.def : { type: 'yok' };
+    const supply = D.supplyMap([{ code, ids: D.projectedActive(def, act) }], {}, Math.max(3, activePlayers().length));
+    const r = D.applyDefense({ c, def, round: n, rng: M.mulberry32(hashSeed(S.seed, 'onizleme', n, code)), hooks: comb.hk, supply, st, action: act,
+      offerDecision: ['kabul', 'ret'].includes(b.offer) ? b.offer : null, dilemma: null, aiDetect: false, priorDetected: 0, p2pSales: [], p2pBuys: [] });
+    effD = r.effD; defLogs = r.logs || [];
+  }
+  return { c, st, world, comb, effD, defLogs, iT: M.taylor(c, st) };
+}
+function evalDec(x, dec) { const o = M.step(x.c, x.st, dec, x.world, x.comb.m, ZERO_NOISE, x.effD); return { next: o.next, meta: o.meta, L: M.loss(x.c, x.st, o.next, dec) }; }
+function benchOf(x) { return evalDec(x, { i: x.iT, rr: x.st.rr, fxi: 0 }); }
+const policyFlags = (x, dec, ev, b) => A.policyControls(x.c, x.st, dec, ev.next, ev.meta, x.iT, { submitted: true, gerekce: b.gerekce || 'taslak gerekçe', priority: b.priority || 'enflasyon', fxDir: dec.fxDir, fxLevel: dec.fxLevel, d: {} })
+  .filter(f => f.risk !== 'Düşük' && !/^D/.test(f.kod));
+// Önerilen faiz ve araç ayarı: modelde beklenen kaybı en aza indiren, denetim bulgusu doğurmayan seçim.
+// Varsayım: oyuncu kararına uygun bir gerekçe yazacak. Faiz bir turda en fazla stepCap kadar değişir (kademeli politika).
+// Bulgusuz seçenek yoksa en az bulgu doğuran seçenek önerilir; gerekirse öncelik de önerilir (ör. faiz indirirken "Enflasyonla mücadele" tutarsız olur).
+const PRIO_ORDER = ['enflasyon', 'buyume', 'finansal', 'kur'];
+// İleriye bakan amaç: bu çeyreğin kaybı + faiz ve araçlar aynı kalırsa sonraki iki çeyreğin kaybı (olaysız varsayım).
+// Para politikası gecikmeli çalıştığı için yalnızca bu çeyreğe bakmak faizi gereğinden fazla oynatır.
+const NEUTRAL_M = { dPi: 0, dY: 0, dRisk: 0, dDep: 0, dRes: 0 };
+function lookLoss(x, dec, ev) {
+  let L = ev.L, prev = ev.next;
+  const hold = Object.assign({}, dec, { fxi: 0, fxDir: 'yok', fxLevel: 0 });
+  for (const wgt of [0.8, 0.6]) {
+    const o = M.step(x.c, prev, hold, x.world, NEUTRAL_M, ZERO_NOISE, null);
+    L += wgt * M.loss(x.c, prev, o.next, hold); prev = o.next;
+  }
+  return L;
+}
+function advise(x, b) {
+  const base = draftDec(x.st, b);
+  const Lb = benchOf(x).L;
+  const i0 = x.st.i, stepCap = Math.max(1.5, 0.125 * Math.abs(i0));
+  const gb = Object.assign({}, b, { gerekce: String(b.gerekce || '').trim().length >= 15 ? b.gerekce : 'Danışman varsayımı: kararın gerekçesi yazılacak.' });
+  const defPr = b.priority || (x.st.pi - x.c.target > 1 ? 'enflasyon' : x.st.y < -1 ? 'buyume' : 'enflasyon');
+  const weight = fl => fl.reduce((t, f) => t + (f.risk === 'Yüksek' ? 3 : 1), 0);
+  const better = (a, c) => !c || a.w < c.w || (a.w === c.w && a.L < c.L - 1e-9);
+  const scan = (tools, pr) => {
+    const bb = Object.assign({}, gb, { priority: pr });
+    const span = Math.max(5, Math.abs(x.iT) * 0.3);
+    const lo = Math.max(-0.5, Math.floor((Math.min(x.iT - span, i0 - stepCap)) * 4) / 4), hi = Math.min(100, Math.max(x.iT + span, i0 + stepCap));
+    let free = null, near = null; const ok = [];
+    for (let i = lo; i <= hi + 1e-9; i += 0.25) {
+      const dec = Object.assign({}, base, tools, { i: r2(i) }); const ev = evalDec(x, dec);
+      const c = { i: r2(i), L: lookLoss(x, dec, ev), w: weight(policyFlags(x, dec, ev, bb)) };
+      if (c.w === 0 && (!free || c.L < free.L)) free = c;
+      if (Math.abs(i - i0) <= stepCap + 1e-9 && better(c, near)) near = c;
+      if (c.w === 0 && ev.L <= Lb + 1e-9) ok.push(c.i);
+    }
+    return { free, near, ok };
+  };
+  const zero = { guide: 0, qe: 0, credit: 0 };
+  // Öncelik: tüm öncelikler denenir; oyuncunun seçtiği öncelik belirgin biçimde kötü değilse korunur (gereksiz uyarı yapılmaz)
+  let pr = defPr, s1 = scan(zero, pr);
+  const own = s1.near;
+  for (const p2 of PRIO_ORDER) {
+    if (p2 === defPr) continue;
+    const t = scan(zero, p2);
+    if (!t.near) continue;
+    const clearlyBetter = !own || t.near.w < own.w || (t.near.w === own.w && t.near.L < own.L * 0.97 - 0.05);
+    if (clearlyBetter && better(t.near, s1.near)) { s1 = t; pr = p2; }
+  }
+  const bb = Object.assign({}, gb, { priority: pr });
+  const i1 = (s1.near || { i: i0 }).i;
+  let bestTools = zero, bestC = null;
+  for (const g of [-1, 0, 1]) for (const q of [-1, 0, 1]) for (const cr of [-1, 0, 1]) {
+    const t = { guide: g, qe: q, credit: cr }; const dec = Object.assign({}, base, t, { i: i1 }); const ev = evalDec(x, dec);
+    // Gereksiz araç kullanımı ve birbirine ters yönde araçlar (ör. tahvil satıp krediyi gevşetmek) cezalandırılır: tutarlı bir duruş önerilir
+    const dI1 = i1 - i0, dirs = [Math.abs(dI1) >= 0.25 ? Math.sign(dI1) : 0, g, -q, cr].filter(v => v !== 0), mixed = dirs.some(v => v > 0) && dirs.some(v => v < 0);
+    const c = { w: weight(policyFlags(x, dec, ev, bb)), L: lookLoss(x, dec, ev) + 0.05 * (Math.abs(g) + Math.abs(q) + Math.abs(cr)) + (mixed ? 0.5 : 0) };
+    if (better(c, bestC)) { bestC = c; bestTools = t; }
+  }
+  const s2 = scan(bestTools, pr);
+  const near = s2.near || s1.near || { i: i0, w: 0 };
+  const free = s2.free || s1.free || near;
+  // Uygun aralık: en iyi değeri içeren ve ölçütten kötü olmayan, bulgusuz ardışık faizler
+  const ok = s2.ok.length ? s2.ok : s1.ok;
+  let lo = free.i, hi = free.i;
+  while (ok.includes(r2(lo - 0.25))) lo = r2(lo - 0.25);
+  while (ok.includes(r2(hi + 0.25))) hi = r2(hi + 0.25);
+  return { best: near.i, free: free.i, gradual: Math.abs(near.i - free.i) >= 1, lo, hi, iT: x.iT, tools: bestTools, stepCap: r2(stepCap),
+    priority: pr, priorityChanged: !!b.priority && pr !== b.priority, flagged: near.w > 0 };
+}
+const GUIDE_TXT = { '-1': 'Gevşek', 0: 'Nötr', 1: 'Sıkı' }, CREDIT_TXT = { '-1': 'Gevşek', 0: 'Normal', 1: 'Sıkı' };
+const QE_TXT = { '-2': 'Güçlü tahvil satışı', '-1': 'Tahvil satışı', 0: 'Değişiklik yok', 1: 'Tahvil alımı', 2: 'Güçlü tahvil alımı' };
+function coachTips(p, x, adv, b) {
+  const c = x.c, st = x.st, gap = r2(st.pi - c.target), months = M.monthsCover(c, st.res), tips = [];
+  const fp = v => '%' + String(r2(v)).replace('.', ',');
+  tips.push({ k: 'durum', t: `Enflasyon ${fp(st.pi)}, hedef ${fp(c.target)}: ` + (gap > 0.5 ? `hedefin ${String(gap).replace('.', ',')} puan üzerinde.` : gap < -0.5 ? `hedefin ${String(-gap).replace('.', ',')} puan altında.` : 'hedefe yakın.') +
+    ` Büyüme ${fp(st.g)}` + (st.y < -1 ? ', ekonomi zayıf.' : st.y > 1 ? ', ekonomi ısınıyor.' : '.') + (c.reserveCurrency ? '' : ` Rezervin ${String(r2(months)).replace('.', ',')} aylık ithalata yetiyor.`) });
+  const inR = adv.best >= adv.lo - 1e-9 && adv.best <= adv.hi + 1e-9;
+  tips.push({ k: 'faiz', t: `Önerilen politika faizi ${fp(adv.best)}` + (adv.hi > adv.lo ? ` (uygun aralık ${fp(adv.lo)}–${fp(adv.hi)})` : '') + '. ' +
+    (inR ? `Bu aralıkta kalırsan kural bazlı ölçütü (${fp(adv.iT)}) yakalar ya da geçersin; "ölçüte göre başarı" puanın 50'nin üstüne çıkar.`
+      : `Uygun aralığa tek turda gitmek çok büyük bir adım olur ve denetçi "ani faiz değişikliği" bulgusu verir. Bu tur ${fp(adv.best)}'e kademeli bir adım at, sonraki turlarda aralığa doğru devam et.`) +
+    (adv.gradual && inR ? ` Daha iddialı değer ${fp(adv.free)} ama kademeli gitmek daha güvenli.` : '') });
+  const PR_TXT = { enflasyon: 'Enflasyonla mücadele', buyume: 'Büyümeyi destekle', kur: 'Kur istikrarı', finansal: 'Finansal istikrar' };
+  if (adv.priorityChanged) tips.push({ k: 'oncelik', t: `Önceliğini "${PR_TXT[adv.priority]}" yapman önerilir: bu kararla "${PR_TXT[b && b.priority] || 'mevcut öncelik'}" beyanı çelişir ve denetçi "öncelik ile karar tutarsız" bulgusu verir.` });
+  if (adv.flagged) tips.push({ k: 'denetim', t: 'Bu tur hiçbir seçenek denetçi uyarısından tamamen kaçınamıyor; önerilen ayar en az uyarıyı doğurur. Gerekçende nedenini açıkça yaz.' });
+  const tl = adv.tools;
+  if (!tl.guide && !tl.qe && !tl.credit) tips.push({ k: 'araclar', t: 'Ek araçlara bu tur gerek yok: faiz kararı yeterli. Yönlendirme "Nötr", tahvil "Değişiklik yok", kredi sınırı "Normal" kalsın.' });
+  else tips.push({ k: 'araclar', t: `Ek araçlar için öneri: ileriye dönük yönlendirme "${GUIDE_TXT[tl.guide]}", tahvil "${QE_TXT[tl.qe]}", kredi büyüme sınırı "${CREDIT_TXT[tl.credit]}".` +
+    (tl.guide > 0 ? ' Sıkı mesaj, güvenilirliğin yüksekse beklentileri aşağı çeker.' : tl.guide < 0 ? ' Gevşek mesaj büyümeyi destekler ama enflasyon yüksekken güveni zedeler.' : '') });
+  if (!c.reserveCurrency) {
+    if (months < 3) tips.push({ k: 'kur', t: 'Rezervin kritik (3 ayın altında): döviz satma. Döviz alarak ya da faizi yüksek tutarak rezerv biriktir; yoksa denetçi "rezerv yetersiz" bulgusu verir.' });
+    else if (st.dep > 4 && months > 5) tips.push({ k: 'kur', t: `Paran geçen çeyrek ${String(r2(st.dep)).replace('.', ',')}% değer kaybetti ve rezervin yeterli: küçük bir döviz satışı kuru destekler.` });
+  }
+  const evs = (S.events[S.round] || []).filter(e => !e.ongoing && e.id !== 'none');
+  for (const e of evs.slice(0, 1)) {
+    const base = E.EVENT_MAP[e.id] || {};
+    const tone = e.tone || base.tone;
+    tips.push({ k: 'olay', t: `Bu çeyreğin gelişmesi "${e.title}": ` + (tone === 'olumlu' ? 'ekonomini destekler; aşırı gevşemeye gerek yok.' : tone === 'olumsuz' ? 'baskı yaratabilir; önerilen faiz bu etkiyi hesaba katıyor.' : 'önerilen faiz bu gelişmenin etkisini hesaba katıyor.') });
+  }
+  if (S.settings.defense) {
+    const def = S.countries[p.country].def, left = S.settings.totalRounds - S.round + 1;
+    if (!def.active.length && !def.completed.length && left >= 3) {
+      const quick = D.PROJECTS.map(pr => D.effProject(p.country, pr.id)).filter(pr => pr.duration <= left).sort((a, b) => a.duration - b.duration || b.exportP - a.exportP)[0];
+      if (quick) tips.push({ k: 'savunma', t: `Savunma: henüz projen yok. ${quick.product} ${quick.duration} turda biter; bitince caydırıcılık ve ihracat geliri getirir. İstediğin kadar projeyi aynı anda başlatabilirsin ama her proje bütçe ve enflasyon yükü getirir.` });
+    } else if (def.active.length >= 3) tips.push({ k: 'savunma', t: `Savunma: ${def.active.length} proje aynı anda yürüyor. Bütçe yükü talebi ve enflasyonu artırır, ithal parçalar rezervini azaltır; faizi biraz daha sıkı tutman gerekebilir.` });
+  }
+  tips.push({ k: 'denetim', t: 'Denetim: 1-2 cümlelik, kararınla uyumlu bir gerekçe yaz. Gizli teklif gelirse "Reddet" yönetişim puanını artırır; kabul edersen yakalanma olasılığı %45–70.' });
+  return tips;
+}
+function previewFor(p, b) {
+  const x = previewCtx(p, b);
+  const dec = draftDec(x.st, b);
+  const ev = evalDec(x, dec), bench = benchOf(x);
+  const sc = M.econScores(ev.L, bench.L, x.c);
+  const flags = policyFlags(x, dec, ev, b).map(f => ({ kod: f.kod, baslik: f.baslik, risk: f.risk, aciklama: f.aciklama, neden: f.neden || '' }));
+  const gov = A.governanceScore(policyFlags(x, dec, ev, b), 3, true);
+  const adv = advise(x, b);
+  const c = x.c, n0 = x.st, nx = ev.next;
+  const pack = st => ({ pi: r2(st.pi), y: r2(st.y), g: r2(st.g), u: r2(st.u), dep: r2(st.dep), months: c.reserveCurrency ? null : r2(M.monthsCover(c, st.res)) });
+  return { ok: true, round: S.round, target: c.target, reserveCurrency: !!c.reserveCurrency, now: pack(n0), next: pack(nx), bench: pack(bench.next), taylor: x.iT,
+    score: { stability: sc.stability, benchmark: sc.benchmark, total: Math.round(0.3 * sc.stability + 0.4 * sc.benchmark + 0.3 * gov) }, flags, advice: adv, tips: coachTips(p, x, adv, b),
+    defense: x.defLogs.slice(0, 4).map(l => l.text) };
+}
+
 // ---------------- Oyuncunun kendi isteğiyle çıkışı ----------------
 // Lobide ülke boşalır; oyun sürerken ülke bota devredilir (botlar kapalıysa otomatik pilota geçer). Oyuncu isterse PIN ile yeniden katılıp ülkesini bottan geri alabilir.
 function leaveGame(pl) {
@@ -635,12 +816,12 @@ function leaveGame(pl) {
     if (S.countries[code].playerId === pl.id) S.countries[code].playerId = null;
     if (S.mode === 'pc' && humans().length) { S.settings.bots = true; fillBots(); }
   } else if (S.phase === 'finished') {
-    pl.token = rid(16); pl.left = true;
+    pl.token = newToken(); pl.left = true;
   } else if (S.settings.bots || S.mode === 'pc') {
     const used = new Set(activePlayers().map(x => x.name));
     const nm = B.NAMES.find(x => !used.has('🤖 ' + x)) || ('Bot' + (activePlayers().length + 1));
     const k = activePlayers().filter(x => x.bot).length;
-    Object.assign(pl, { token: rid(16), name: '🤖 ' + nm, humanName: name, leftAt: S.round, bot: { style: B.STYLE_ORDER[k % B.STYLE_ORDER.length], difficulty: S.settings.botDifficulty } });
+    Object.assign(pl, { token: newToken(), name: '🤖 ' + nm, humanName: name, leftAt: S.round, bot: { style: B.STYLE_ORDER[k % B.STYLE_ORDER.length], difficulty: S.settings.botDifficulty } });
     const n = S.round, d = S.decisions[n] && S.decisions[n][pl.id];
     if ((S.phase === 'decision' || S.phase === 'countdown') && !(d && d.locked)) botDecideOne(pl, n);
   } else {
@@ -658,7 +839,7 @@ function createSoloGame(b) {
   const name = String(b.name || 'Oyuncu').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Oyuncu';
   newGame(Object.assign({}, S.settings, { bots: true, botTotal: clamp(Math.round(Number(b.botTotal) || 10), 2, M.COUNTRIES.length), botDifficulty: ['kolay', 'orta', 'zor'].includes(b.botDifficulty) ? b.botDifficulty : 'orta', countdownSeconds: 3 }));
   S.mode = 'pc';
-  const pl = { id: rid(6), token: rid(16), name: name.length >= 2 ? name : 'Oyuncu', country: code, joinedAt: now(), lastSeen: now(), deviceId: String(b.deviceId || 'pc').slice(0, 64), ip: '127.0.0.1', total: 0 };
+  const pl = { id: rid(6), token: newToken(), name: name.length >= 2 ? name : 'Oyuncu', country: code, joinedAt: now(), lastSeen: now(), deviceId: String(b.deviceId || 'pc').slice(0, 64), ip: '127.0.0.1', total: 0 };
   S.players[pl.id] = pl; S.countries[code].playerId = pl.id; S.pcOwner = pl.id;
   fillBots();
   logEvent(`Tek kişilik oyun: ${pl.name} (${country(code).name}) + ${activePlayers().length - 1} bot`);
@@ -668,6 +849,7 @@ function createSoloGame(b) {
 // Bulutta sunucu boştaysa herkes yeni oyun kurabilir: son 10 dakikada aktif canlı oyuncu yoksa ve yönetici paneli açık değilse.
 // Biten oyunun oyuncusu hemen yeni oyun açabilir.
 function soloAllowed(pl) {
+  if (ROOM && ROOM !== 'm') return humans().length === 0; // bulutta yeni oda: ilk oyuncu kurar
   if (!CLOUD) return false;
   if (S.phase === 'processing') return false;
   if (S.phase === 'finished' && pl && S.players[pl.id] === pl) return true;
@@ -983,7 +1165,7 @@ function publicBase() {
   return { v: S.version, serverNow: now(), gameId: S.gameId, phase: S.phase, round: S.round, totalRounds: S.settings.totalRounds, maxPlayers: S.settings.maxPlayers, roundSeconds: S.settings.roundSeconds,
     roundStartedAt: S.roundStartedAt, roundEndsAt: S.roundEndsAt, countdownEndsAt: S.countdownEndsAt, countdownReason: S.countdownReason || '', autoNextAt: S.autoNextAt, paused: S.paused, pausedRemaining: S.pausedRemaining,
     events: (S.events[S.round] || []).map(e => publicEvent(e)), shock: S.events[S.round] ? publicEvent(S.events[S.round][0]) : null, processing: S.processing,
-    flow: { autoFlow: S.settings.autoFlow, narration: S.settings.narration, sfx: S.settings.sfx, music: S.settings.music, defense: S.settings.defense, deals: S.settings.deals },
+    flow: { autoFlow: S.settings.autoFlow, narration: S.settings.narration, sfx: S.settings.sfx, music: S.settings.music, defense: S.settings.defense, deals: S.settings.deals, coach: S.settings.coach !== false },
     lastRound: last ? { n: last.n, news: last.news, narration: last.narration, events: last.events.map(e => publicEvent(e)), highlights: last.highlights.map(h => Object.assign({}, h, { contrib: undefined })), supply: last.supply || null } : null,
     leaderboard: leaderboard(), priorities: M.PRIORITIES, world: worldPublic(last), mode: S.mode };
 }
@@ -1034,11 +1216,11 @@ function playerView(p) {
     questions: myQuestions(p.id), badges: badgesFor(p),
     decision: d ? { i: d.i, rr: d.rr, fxDir: d.fxDir, fxLevel: d.fxLevel, priority: d.priority, gerekce: d.gerekce, at: d.at, def: d.def || null, offer: d.offer || null, dilemma: d.dilemma || null, deal: d.deal || null, dealReplies: d.dealReplies || {}, locked: !!d.locked } : null,
     lastResult: myLast ? { n: S.rounds[S.rounds.length - 1].n, scores: myLast.scores, findings: myLast.findings, ai: myLast.ai, opinion: myLast.opinion, prev: myLast.prev, next: myLast.next, dec: myLast.dec,
-      submitted: myLast.submitted, taylor: myLast.taylor, contrib: myLast.contrib, def: myLast.def ? Object.assign({}, myLast.def, { dilemma: myLast.def.dilemma ? Object.assign({ title: D.DILEMMA_MAP[myLast.def.dilemma.id].title }, myLast.def.dilemma) : null }) : null } : null };
+      submitted: myLast.submitted, taylor: myLast.taylor, coach: myLast.coach || null, contrib: myLast.contrib, def: myLast.def ? Object.assign({}, myLast.def, { dilemma: myLast.def.dilemma ? Object.assign({ title: D.DILEMMA_MAP[myLast.def.dilemma.id].title }, myLast.def.dilemma) : null }) : null } : null };
   if (S.mode === 'pc') {
     const jb = joinBase();
     v.share = { owner: !S.pcOwner || S.pcOwner === p.id, ownerName: S.pcOwner && S.players[S.pcOwner] ? S.players[S.pcOwner].name : null, pin: S.pin, joinBase: jb,
-      joinUrl: jb ? jb + '/?pin=' + S.pin : null, watchUrl: jb ? jb + '/ekran?d=' + runtime.displayKey : null, netMode: S.settings.netMode, cloud: CLOUD, tunnel: runtime.tunnel.status, humans: humans().length,
+      joinUrl: jb ? jb + '/?pin=' + S.pin : null, watchUrl: jb ? jb + '/ekran?d=' + runtime.displayKey : null, netMode: S.settings.netMode, cloud: CLOUD, multi: !!ROOM, tunnel: runtime.tunnel.status, humans: humans().length,
       freeBots: activePlayers().filter(x => x.bot).length };
   }
   const inDec = S.phase === 'decision' || S.phase === 'countdown';
@@ -1102,7 +1284,7 @@ function redactRound(r) {
 }
 function hostView() {
   const v = publicBase();
-  v.displayKey = runtime.displayKey; v.cloud = CLOUD;
+  v.displayKey = runtime.displayKey; v.cloud = CLOUD; v.multi = !!ROOM;
   v.series = activePlayers().map(p => seriesFor(p.country));
   v.pin = S.pin; v.settings = { ...S.settings, hasKey: !!local.apiKey, rememberKey: local.rememberKey };
   v.publicUrl = runtime.publicUrl; v.lanUrls = runtime.lanUrls; v.tunnel = runtime.tunnel; v.version = VERSION; v.joinBase = joinBase(); v.internet = runtime.internet; v.aiActive = aiActive();
@@ -1211,7 +1393,7 @@ function replayGame(mod) {
       C.nextRaw.cred = M.updateCredibility(c, st[code], C.nextRaw, core.dec[code], { highPolicyFindings: highPolicy, commQuality: comm, fraudDetected: fraud });
       st[code] = C.nextRaw;
       if (C.auto) continue;
-      const ec = M.econScores(C.L, C.Lb);
+      const ec = M.econScores(C.L, C.Lb, c);
       const gov = R0.scores ? R0.scores.governance : 85;
       const total = Math.round(0.3 * ec.stability + 0.4 * ec.benchmark + 0.3 * gov);
       tot[code] = (tot[code] || 0) + total; totA[code] = (totA[code] || 0) + (R0.scores ? R0.scores.total : 0);
@@ -1231,8 +1413,8 @@ function replayGame(mod) {
 }
 
 // ---------------- HTTP ----------------
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json' };
-const STATIC = { '/': 'oyuncu.html', '/yonetici': 'yonetici.html', '/rapor': 'rapor.html', '/ekran': 'ekran.html', '/ekran.js': 'ekran.js', '/stil.css': 'stil.css', '/ortak.js': 'ortak.js', '/oyuncu.js': 'oyuncu.js', '/yonetici.js': 'yonetici.js', '/rapor.js': 'rapor.js', '/favicon.svg': 'favicon.svg', '/bayraklar.woff2': 'bayraklar.woff2', '/ses.js': 'ses.js', '/harita.js': 'harita.js', '/harita.json': 'harita.json' };
+const MIME_OLD = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json' };
+const STATIC_OLD = { '/': 'oyuncu.html', '/yonetici': 'yonetici.html', '/rapor': 'rapor.html', '/ekran': 'ekran.html', '/ekran.js': 'ekran.js', '/stil.css': 'stil.css', '/ortak.js': 'ortak.js', '/oyuncu.js': 'oyuncu.js', '/yonetici.js': 'yonetici.js', '/rapor.js': 'rapor.js', '/favicon.svg': 'favicon.svg', '/bayraklar.woff2': 'bayraklar.woff2', '/ses.js': 'ses.js', '/harita.js': 'harita.js', '/harita.json': 'harita.json', '/rehber.js': 'rehber.js' };
 
 function send(res, code, obj, headers) {
   const body = typeof obj === 'string' || Buffer.isBuffer(obj) ? obj : JSON.stringify(obj);
@@ -1240,6 +1422,7 @@ function send(res, code, obj, headers) {
   res.end(body);
 }
 function readBody(req) {
+  if (req._raw) { try { return Promise.resolve(req._raw.length ? JSON.parse(req._raw.toString('utf8')) : {}); } catch (e) { return Promise.reject(e); } }
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', ch => { size += ch.length; if (size > 128 * 1024) { reject(new Error('too big')); req.destroy(); } else chunks.push(ch); });
@@ -1308,7 +1491,7 @@ async function handleApi(req, res, url) {
       if (!holder.bot) return send(res, 200, { ok: false, error: 'Bu ülke alındı, başka bir ülke seç.' });
       if (S.phase !== 'lobby') {
         // Oyun sürerken botun ülkesini devral: ülkenin geçmişi ve puanı korunur, kararları artık canlı oyuncu verir
-        holder.bot = null; holder.name = name; holder.token = rid(16); holder.deviceId = String(b.deviceId || '').slice(0, 64); holder.ip = clientIp(req); holder.lastSeen = now(); holder.tookOverAt = S.round;
+        holder.bot = null; holder.name = name; holder.token = newToken(); holder.deviceId = String(b.deviceId || '').slice(0, 64); holder.ip = clientIp(req); holder.lastSeen = now(); holder.tookOverAt = S.round;
         const dd = S.decisions[S.round] && S.decisions[S.round][holder.id];
         if (dd && S.phase === 'decision') { dd.locked = false; dd.inherited = true; delete dd.bot; }
         if (S.botLockAt[S.round]) delete S.botLockAt[S.round][holder.id];
@@ -1321,7 +1504,7 @@ async function handleApi(req, res, url) {
       if (free.length) { holder.country = free[0]; S.countries[free[0]].playerId = holder.id; } else { delete S.players[holder.id]; }
       S.countries[code].playerId = null;
     }
-    const pl = { id: rid(6), token: rid(16), name, country: code, joinedAt: now(), lastSeen: now(), deviceId: String(b.deviceId || '').slice(0, 64), ip: clientIp(req), total: 0 };
+    const pl = { id: rid(6), token: newToken(), name, country: code, joinedAt: now(), lastSeen: now(), deviceId: String(b.deviceId || '').slice(0, 64), ip: clientIp(req), total: 0 };
     S.players[pl.id] = pl; S.countries[code].playerId = pl.id;
     logEvent(`${name} oyuna katıldı (${country(code).name})`);
     bump();
@@ -1354,8 +1537,14 @@ async function handleApi(req, res, url) {
     let def = null;
     if (S.settings.defense && b.def && typeof b.def === 'object') {
       const type = ['yok', 'baslat', 'hizlandir', 'ertele', 'iptal'].includes(b.def.type) ? b.def.type : 'yok';
-      const project = D.PROJECT_MAP[b.def.project] ? b.def.project : null;
-      def = type === 'yok' || !project ? { type: 'yok' } : { type, project };
+      if (type === 'baslat') {
+        // Birden çok proje aynı turda başlatılabilir
+        const ids = [...new Set((Array.isArray(b.def.projects) ? b.def.projects : [b.def.project]).filter(x => D.PROJECT_MAP[x]))].slice(0, D.PROJECTS.length);
+        def = ids.length ? { type, project: ids[0], projects: ids } : { type: 'yok' };
+      } else {
+        const project = D.PROJECT_MAP[b.def.project] ? b.def.project : null;
+        def = type === 'yok' || !project ? { type: 'yok' } : { type, project };
+      }
     }
     const offer = ['kabul', 'ret'].includes(b.offer) ? b.offer : null;
     const assigned = S.dilemmas[S.round] && S.dilemmas[S.round][pl.id];
@@ -1369,10 +1558,20 @@ async function handleApi(req, res, url) {
     }
     const dealReplies = {};
     if (b.dealReplies && typeof b.dealReplies === 'object') for (const dl of S.deals.filter(x => x.round === S.round && x.to === pl.country && x.status === 'bekliyor')) if (['kabul', 'ret'].includes(b.dealReplies[dl.id])) dealReplies[dl.id] = b.dealReplies[dl.id];
-    S.decisions[S.round][pl.id] = { i, rr, fxDir: fxLevel ? fxDir : 'yok', fxLevel: fxDir === 'yok' ? 0 : fxLevel, priority, gerekce, def, offer, dilemma, deal, dealReplies, locked: !!b.lock, at: r2((now() - S.roundStartedAt) / 1000) };
+    const guide = [-1, 0, 1].includes(Number(b.guide)) ? Number(b.guide) : 0;
+    const qe = [-2, -1, 0, 1, 2].includes(Number(b.qe)) ? Number(b.qe) : 0;
+    const credit = [-1, 0, 1].includes(Number(b.credit)) ? Number(b.credit) : 0;
+    S.decisions[S.round][pl.id] = { i, rr, fxDir: fxLevel ? fxDir : 'yok', fxLevel: fxDir === 'yok' ? 0 : fxLevel, guide, qe, credit, priority, gerekce, def, offer, dilemma, deal, dealReplies, locked: !!b.lock, at: r2((now() - S.roundStartedAt) / 1000) };
     if (b.telemetry) (S.telemetry[S.round] = S.telemetry[S.round] || {})[pl.id] = cleanTel(b.telemetry);
     bump();
     return send(res, 200, { ok: true, locked: !!b.lock });
+  }
+  if (p === '/api/preview' && req.method === 'POST') {
+    const b = await readBody(req);
+    const pl = playerByToken(b.token);
+    if (!pl || pl.bot) return send(res, 200, { ok: false });
+    if (S.settings.coach === false || !['decision', 'countdown'].includes(S.phase)) return send(res, 200, { ok: false, off: S.settings.coach === false });
+    return send(res, 200, previewFor(pl, b));
   }
   if (p === '/api/leave' && req.method === 'POST') {
     const b = await readBody(req);
@@ -1464,7 +1663,7 @@ async function handleApi(req, res, url) {
         if (b.roundSeconds != null) s.roundSeconds = clamp(Math.round(Number(b.roundSeconds) || 120), 30, 900);
         if (b.countdownSeconds != null) s.countdownSeconds = clamp(Math.round(Number(b.countdownSeconds) || 5), 3, 15);
         if (b.resultsSeconds != null) s.resultsSeconds = clamp(Math.round(Number(b.resultsSeconds) || 45), 15, 300);
-        for (const k of ['autoClose', 'endWhenAllSubmitted', 'aiEnabled', 'autoPenalty', 'autoFlow', 'defense', 'dilemmas', 'narration', 'sfx', 'bots', 'deals', 'music', 'autoBreaking']) if (b[k] != null) s[k] = !!b[k];
+        for (const k of ['autoClose', 'endWhenAllSubmitted', 'aiEnabled', 'autoPenalty', 'autoFlow', 'defense', 'dilemmas', 'narration', 'sfx', 'bots', 'deals', 'music', 'autoBreaking', 'coach']) if (b[k] != null) s[k] = !!b[k];
         if (b.botTotal != null) s.botTotal = clamp(Math.round(Number(b.botTotal) || 10), 2, M.COUNTRIES.length);
         if (b.botDifficulty && ['kolay', 'orta', 'zor'].includes(b.botDifficulty)) { s.botDifficulty = b.botDifficulty; for (const x of activePlayers()) if (x.bot) x.bot.difficulty = b.botDifficulty; }
         if (b.bots === false && S.phase === 'lobby') clearBots();
@@ -1567,7 +1766,7 @@ function reportData() {
 function exportCsv() {
   const dec = x => (x == null || x === '' ? '' : String(typeof x === 'number' ? r2(x) : x).replace('.', ','));
   const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
-  const head = ['tur', 'olaylar', 'olay_kaynagi', 'ulke', 'oyuncu', 'oyuncu_turu', 'karar_verdi', 'oncelik', 'faiz', 'zorunlu_karsilik', 'mudahale_mlr_usd', 'gerekce', 'enflasyon_once', 'enflasyon_sonra', 'hedef', 'buyume', 'issizlik', 'kur_deger_kaybi', 'rezerv_ay', 'guvenilirlik', 'taylor_faiz',
+  const head = ['tur', 'olaylar', 'olay_kaynagi', 'ulke', 'oyuncu', 'oyuncu_turu', 'karar_verdi', 'oncelik', 'faiz', 'zorunlu_karsilik', 'yonlendirme', 'tahvil', 'kredi_siniri', 'mudahale_mlr_usd', 'gerekce', 'enflasyon_once', 'enflasyon_sonra', 'hedef', 'buyume', 'issizlik', 'kur_deger_kaybi', 'rezerv_ay', 'guvenilirlik', 'taylor_faiz',
     'savunma_eylemi', 'savunma_projesi', 'savunma_harcamasi_mlr_usd', 'ihracat_geliri_mlr_usd', 'savunma_kapasitesi', 'savunma_buyume_katkisi', 'darbogaz_alt_sistemler',
     'anlasmalar', 'ikilem', 'ikilem_karari', 'ikilem_tespit', 'ikilem_yz_tespit', 'denetci_sorusu_yaniti',
     'istikrar_puani', 'kurala_gore_puan', 'yonetisim_puani', 'iletisim_puani', 'tur_puani', 'denetci_gorusu', 'bulgu_sayisi', 'yuksek_riskli_bulgu', 'butunluk_bayraklari', 'uygulamadan_ayrilma_sn', 'ayrilma_sayisi', 'yapistirilan_karakter', 'kopyalanan_karakter', 'klavyeyle_yazilan', 'gonderim_sn', 'yz_uslubu', 'yz_ozet'];
@@ -1580,7 +1779,7 @@ function exportCsv() {
     const savK = R.contrib ? (R.contrib.g.find(x => x.k === 'savunma') || {}).v : '';
     const choke = r.supply ? Object.values(r.supply).filter(x => x.excess > 0).map(x => x.name).join(' ') : '';
     const dls = S.deals.filter(d => d.resolvedRound === r.n && (d.from === R.code || d.to === R.code)).map(d => `${country(d.from).name}->${country(d.to).name} ${d.product} ${trn(d.amount)} (${d.status})`).join(' | ');
-    rows.push([r.n, q((r.events || []).map(e => e.title).join(' + ')), q((r.events || []).map(e => e.source).join(' + ')), q(c.name), q(R.playerName), R.bot ? 'bot' : 'canli', R.submitted ? 'evet' : 'hayir', q(R.priority ? M.PRIORITIES[R.priority].label : ''), dec(R.dec.i), dec(R.dec.rr), dec(R.dec.fxi), q(R.gerekce),
+    rows.push([r.n, q((r.events || []).map(e => e.title).join(' + ')), q((r.events || []).map(e => e.source).join(' + ')), q(c.name), q(R.playerName), R.bot ? 'bot' : 'canli', R.submitted ? 'evet' : 'hayir', q(R.priority ? M.PRIORITIES[R.priority].label : ''), dec(R.dec.i), dec(R.dec.rr), q(GUIDE_TXT[R.dec.guide || 0]), q(QE_TXT[R.dec.qe || 0]), q(CREDIT_TXT[R.dec.credit || 0]), dec(R.dec.fxi), q(R.gerekce),
       dec(R.prev.pi), dec(R.next.pi), dec(c.target), dec(R.next.g), dec(R.next.u), dec(R.next.dep), dec(R.next.months), dec(R.next.cred), dec(R.taylor),
       q(R.def ? R.def.action.label : ''), q(R.def && R.def.action.project ? D.effProject(R.code, R.def.action.project).full : ''), dec(R.def ? R.def.spend : ''), dec(R.def ? R.def.exportRevenue : ''), R.cap || 0, dec(savK), q(choke),
       q(dls), q(dl ? D.DILEMMA_MAP[dl.id].title : ''), q(dl ? dl.choice : ''), dl ? (dl.detected ? 'evet' : 'hayir') : '', dl ? (dl.byAI ? 'evet' : 'hayir') : '', q(qa),
@@ -1697,12 +1896,37 @@ setInterval(() => {
 }, 15000);
 
 // ---------------- Başlat ----------------
-if (!loadGame()) newGame();
+if (!IS_MAIN_ROOM || !loadGame()) newGame();
 if (process.env.FED_HOST_KEY) runtime.hostKey = String(process.env.FED_HOST_KEY).trim();
 else if (CLOUD) runtime.hostKey = rid(5); // bulutta şifre verilmediyse rastgele üretilir ve günlüğe yazılır
+if (ROOM) runtime.hostKey = ROOM === 'm' && WT.workerData.hostKey ? WT.workerData.hostKey : rid(12);
 if (CLOUD) S.settings.netMode = 'internet';
-const server = http.createServer(handler);
-server.keepAliveTimeout = 65000;
+// Oda (iş parçacığı) modu: istekler ana süreçten mesajla gelir
+function reportStat() {
+  if (!ROOM || statTimer) return;
+  statTimer = setTimeout(() => {
+    statTimer = null;
+    const own = S.pcOwner && S.players[S.pcOwner];
+    WT.parentPort.postMessage({ type: 'stat', stat: { pin: S.pin, phase: S.phase, mode: S.mode, round: S.round, totalRounds: S.settings.totalRounds, humans: humans().length,
+      players: humans().map(p => p.name + ' (' + country(p.country).name + ')').slice(0, 6), owner: own ? own.name : null } });
+  }, 300);
+}
+if (ROOM) {
+  WT.parentPort.on('message', m => {
+    if (m.type === 'repin') { S.pin = String(100000 + crypto.randomInt(900000)); bump(); return; }
+    if (m.type !== 'req') return;
+    const req = { method: m.method, url: m.url, headers: m.headers || {}, socket: { remoteAddress: m.ip || '' }, _raw: m.body ? Buffer.from(m.body) : Buffer.alloc(0) };
+    const res = { headersSent: false, _status: 200, _h: {},
+      writeHead(code, hd) { this._status = code; Object.assign(this._h, hd || {}); this.headersSent = true; },
+      setHeader(k, v) { this._h[k] = v; },
+      end(body) { WT.parentPort.postMessage({ type: 'res', id: m.id, status: this._status, headers: this._h, body: body == null ? '' : (Buffer.isBuffer(body) ? body : String(body)) }); } };
+    handler(req, res);
+  });
+  checkInternet();
+  reportStat();
+}
+const server = ROOM ? null : http.createServer(handler);
+if (server) server.keepAliveTimeout = 65000;
 function listen(attempt) {
   server.once('error', e => {
     if (e.code === 'EADDRINUSE' && attempt < 15 && !process.env.PORT && !CLOUD) { PORT++; listen(attempt + 1); }
@@ -1736,4 +1960,4 @@ function listen(attempt) {
     openBrowser(hostUrl);
   });
 }
-listen(0);
+if (server) listen(0);

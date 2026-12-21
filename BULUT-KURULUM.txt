@@ -37,17 +37,22 @@ B) RENDER'DA YAYINLA (bir kez)
 
 C) KULLANIM
 - Oyuncular: https://fed-oyunu-xxxx.onrender.com
-  * Oyun kurulmuşsa PIN ile katılırlar.
-  * Sunucu boştaysa (10 dakikadır kimse oynamıyorsa) herkes ana sayfadan
-    "Yeni oyun başlat" diyerek botlara karşı oynayabilir ve "🔗 Paylaş" ile
-    arkadaşlarını çağırabilir. Bunun için senin bilgisayarının açık olması
-    gerekmez.
+  * Bir oyuna katılmak için PIN girerler (PIN'i oyunu kuran kişi verir).
+  * PIN'i olmayan herkes ana sayfadan "Yeni oyun başlat" diyerek kendi
+    oyununu açar ve botlara karşı oynar; "🔗 Paylaş" ile arkadaşlarını
+    çağırabilir. Her yeni oyun ayrı bir "oda"dır: aynı anda birden çok kişi
+    kendi tek kişilik oyununu oynayabilir, birbirini engellemez (v4). Bunun
+    için senin bilgisayarının açık olması gerekmez.
 - Yönetici: https://fed-oyunu-xxxx.onrender.com/yonetici > yönetici şifresi.
   Telefondan da açılır. Sinevizyon için panelde "Sinevizyon ekranını aç".
+  Paneldeki "🗂 Aynı anda açık oyunlar" listesinde açık oyunları (PIN,
+  durum, oyuncular) görür, istersen kapatırsın. Panelin kendi oyunu (ana
+  oda) diğer oyunlardan ayrıdır.
 - Yapay zekâ (isteğe bağlı): Render > servis > "Environment" >
   "Add Environment Variable": ANTHROPIC_API_KEY = anahtarın > "Save".
   Servis kendini yeniden başlatır. (Panelden girilen anahtar sunucu uyuyunca
-  silinir; ortam değişkeni kalıcıdır.)
+  silinir ve yalnızca panelin kendi oyununda geçerlidir; ortam değişkeni
+  kalıcıdır ve tüm oyunlarda kullanılır.)
 
 D) ÜCRETSİZ PLANDA BİLMEN GEREKENLER
 - Sunucu 15 dakika boyunca hiç ziyaret almazsa uyur. İlk giren kişi
@@ -58,9 +63,18 @@ D) ÜCRETSİZ PLANDA BİLMEN GEREKENLER
   bir oyunda kesinti istemiyorsan Render'ın ücretli planına geçebilirsin
   (uyumaz).
 - Her ay 750 saat ücretsiz çalışma hakkı var; bu oyun için fazlasıyla yeter.
-- Sunucuda aynı anda tek oyun oynanır.
+- Aynı anda en fazla 7 ayrı oyun açık kalabilir (ücretsiz planın belleğine
+  göre). Boşta kalan oyunlar kendiliğinden kapanır: 30 dakika işlem yoksa,
+  biten oyun 10 dakika sonra, canlı oyuncusu kalmayan oyun 5 dakika sonra.
+  Sunucu doluysa yeni gelen "Sunucu şu an dolu" uyarısı görür. Sınırı
+  değiştirmek için Environment'a FED_MAX_ROOMS ekleyebilirsin (ana oda dahil
+  toplam; varsayılan 8).
 
 E) GÜNCELLEME
 Yeni sürüm geldiğinde GitHub'daki depoda dosyaları yeniden yükle ("Add file"
-> "Upload files", aynı adlı dosyaların üzerine yazılır). Render otomatik
-olarak yeniden yayınlar.
+> "Upload files", aynı adlı dosyaların üzerine yazılır). Yeni eklenen
+dosyalar da (ör. v4'teki lib/odalar.js, lib/statik.js, public/rehber.js)
+klasörleriyle birlikte yüklenir; lib ve public klasörlerini komple sürükle.
+Render otomatik olarak yeniden yayınlar. Yayın bitince
+https://fed-oyunu-xxxx.onrender.com/api/health adresinde yeni sürüm numarası
+görünür.
